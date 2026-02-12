@@ -1,0 +1,122 @@
+import React, { useState } from 'react';
+import { Search, Loader2 } from 'lucide-react';
+import { dbService } from '../services/api';
+import { PatientRecord, User } from '../types';
+import { formatPhoneForDisplay } from '../utils/helpers';
+
+interface PatientSearchProps {
+  user: User;
+  onSelectRecord: (record: PatientRecord) => void;
+}
+
+export const PatientSearch: React.FC<PatientSearchProps> = ({ user, onSelectRecord }) => {
+  const [searchId, setSearchId] = useState('');
+  const [searchDate, setSearchDate] = useState('');
+  const [searchResults, setSearchResults] = useState<PatientRecord[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  const handlePatientSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    const idTrimmed = searchId.trim();
+    const dateTrimmed = searchDate.trim();
+
+    if (!idTrimmed && !dateTrimmed) {
+        alert("Please enter a Patient ID or select a Date.");
+        return;
+    }
+
+    // Validate Integer if ID is provided
+    if (idTrimmed) {
+        const idInt = parseInt(idTrimmed, 10);
+        if (isNaN(idInt) || !/^\d+$/.test(idTrimmed)) {
+            alert("Patient ID must be a valid integer number.");
+            return;
+        }
+    }
+    
+    setSearching(true);
+    try {
+      // Pass idTrimmed (string) - service will parse it
+      const records = await dbService.getRecordsByPatientId(idTrimmed, user?.id, dateTrimmed);
+      setSearchResults(records);
+
+      // If searching by specific ID and found data, let the user know, but let them click to select.
+      // Alternatively, you could auto-select the first one here if desired.
+      if (idTrimmed && records.length > 0) {
+        onSelectRecord(records[0]);
+      } else if (idTrimmed && records.length === 0) {
+         // Notify parent about a "new" patient scenario? 
+         // For now we just show empty results, user can manually start new form
+      }
+
+    } catch (err) {
+      console.error(err);
+      alert("Failed to retrieve records. Check Webhook configuration.");
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  return (
+    <section className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+      <h2 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
+        <Search size={18} />
+        Patient Retrieval
+      </h2>
+      <form onSubmit={handlePatientSearch} className="flex flex-col gap-2">
+        <input 
+          type="number" 
+          placeholder="Patient ID (e.g. 1001)" 
+          className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 outline-none text-sm appearance-none"
+          value={searchId}
+          onChange={(e) => setSearchId(e.target.value)}
+        />
+        <div className="flex gap-2">
+          <input 
+              type="date" 
+              className="flex-1 px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 outline-none text-sm text-slate-600"
+              value={searchDate}
+              onChange={(e) => setSearchDate(e.target.value)}
+          />
+          <button 
+            type="submit"
+            disabled={searching}
+            className="bg-slate-800 text-white px-4 py-2 rounded-lg hover:bg-slate-900 transition-colors flex items-center justify-center min-w-[80px]"
+          >
+            {searching ? <Loader2 size={16} className="animate-spin" /> : 'Find'}
+          </button>
+        </div>
+      </form>
+
+      <div className="mt-6 space-y-4 max-h-[400px] overflow-y-auto pr-1">
+        {searchResults.length > 0 ? (
+          searchResults.map(record => (
+            <div 
+              key={record.id || Math.random()} 
+              onClick={() => onSelectRecord(record)}
+              className="p-4 bg-slate-50 rounded-lg border border-slate-200 text-sm hover:bg-medical-50 hover:border-medical-200 cursor-pointer transition-all group"
+            >
+              <div className="flex justify-between items-start mb-2">
+                <span className="font-bold text-slate-700 group-hover:text-medical-700">
+                  {record.date ? new Date(record.date).toLocaleDateString() : 'No Date'}
+                </span>
+                {record.status && <span className="text-xs px-2 py-1 bg-green-100 text-green-700 rounded-full">{record.status}</span>}
+              </div>
+              <div className="text-xs text-slate-400 mb-2 font-mono">ID: {record.patientId}</div>
+              
+              <div className="space-y-2">
+                {record.history && <p><strong className="text-slate-600">History:</strong> <span className="text-slate-500 line-clamp-2">{record.history}</span></p>}
+                {record.medications && <p><strong className="text-slate-600">Meds:</strong> <span className="text-slate-500 line-clamp-2">{record.medications}</span></p>}
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="text-center py-8 text-slate-400 text-sm">
+            {searchId || searchDate ? (searching ? 'Searching...' : 'No records found.') : 'Enter ID or Date to view records.'}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};

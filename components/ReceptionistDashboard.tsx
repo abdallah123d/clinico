@@ -1,0 +1,401 @@
+
+import React, { useState } from 'react';
+import { User, Appointment } from '../types';
+import { dbService } from '../services/api';
+import { Calendar, User as UserIcon, Phone, Edit2, RefreshCw, Save, X, Plus, Clock, Banknote } from 'lucide-react';
+import { PatientSearch } from './PatientSearch';
+import { generateTempId } from '../utils/helpers';
+
+interface ReceptionistDashboardProps {
+  user: User;
+  appointments: Appointment[];
+  isLoading: boolean;
+  onRefreshAppointments: () => void;
+}
+
+export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({ 
+  user, 
+  appointments, 
+  isLoading, 
+  onRefreshAppointments 
+}) => {
+  const [editingApt, setEditingApt] = useState<Appointment | null>(null);
+  const [processingAction, setProcessingAction] = useState(false);
+  
+  // Add Modal State
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newApt, setNewApt] = useState({
+    name: '',
+    phone: '',
+    date: '', 
+    patientId: generateTempId()
+  });
+
+  // Edit Form State
+  const [editForm, setEditForm] = useState({
+    name: '',
+    time: '',
+    phoneNumber: '',
+    status: 'pending',
+    moneyPaid: ''
+  });
+
+  const handleEditClick = (apt: Appointment) => {
+    setEditingApt(apt);
+    setEditForm({
+      name: apt.name,
+      // Prioritize fullDateTime if available to allow full date editing
+      time: apt.fullDateTime || apt.time,
+      phoneNumber: apt.phoneNumber,
+      status: apt.status,
+      moneyPaid: apt.moneyPaid || ''
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingApt(null);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingApt) return;
+    setProcessingAction(true);
+    try {
+      await dbService.sendReceptionistAction({
+        action: 'edit',
+        appointmentId: editingApt.id,
+        patientId: editingApt.patientId.toString(),
+        patientName: editForm.name,
+        doctorId: user.id,
+        changes: {
+          name: editForm.name,
+          time: editForm.time,
+          phoneNumber: editForm.phoneNumber,
+          status: editForm.status,
+          moneyPaid: editForm.moneyPaid
+        }
+      });
+      alert("Appointment updated successfully!");
+      setEditingApt(null);
+      onRefreshAppointments();
+    } catch (e) {
+      alert("Failed to update appointment.");
+    } finally {
+      setProcessingAction(false);
+    }
+  };
+
+  const handleAddSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newApt.name || !newApt.date || !newApt.phone) {
+        alert("Please fill in all required fields.");
+        return;
+    }
+
+    setProcessingAction(true);
+    try {
+        // Format the datetime-local string (YYYY-MM-DDTHH:mm) to something friendlier if needed
+        // Replacing T with space for basic readability: YYYY-MM-DD HH:mm
+        const formattedTime = newApt.date.replace('T', ' ');
+
+        await dbService.sendReceptionistAction({
+            action: 'add',
+            patientId: newApt.patientId,
+            patientName: newApt.name,
+            doctorId: user.id,
+            changes: {
+                name: newApt.name,
+                phoneNumber: newApt.phone,
+                time: formattedTime,
+                status: 'pending',
+                moneyPaid: '0'
+            }
+        });
+        
+        alert("Appointment added successfully!");
+        setShowAddModal(false);
+        // Reset form
+        setNewApt({
+            name: '',
+            phone: '',
+            date: '',
+            patientId: generateTempId()
+        });
+        onRefreshAppointments();
+    } catch (error) {
+        console.error(error);
+        alert("Failed to add appointment.");
+    } finally {
+        setProcessingAction(false);
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'completed': return 'bg-green-100 text-green-700';
+      case 'cancelled': return 'bg-red-100 text-red-700';
+      default: return 'bg-amber-100 text-amber-700';
+    }
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
+      
+      {/* Left Column: Schedule Management */}
+      <div className="lg:col-span-2 space-y-6">
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+            <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <Calendar className="text-purple-600" />
+              Manage Daily Schedule
+            </h2>
+            <div className="flex gap-2">
+                <button 
+                  onClick={() => setShowAddModal(true)}
+                  className="px-3 py-1.5 bg-purple-600 text-white text-sm rounded-lg hover:bg-purple-700 flex items-center gap-1 shadow-sm transition-colors"
+                >
+                  <Plus size={16} />
+                  Add Appointment
+                </button>
+                <button 
+                  onClick={onRefreshAppointments} 
+                  disabled={isLoading}
+                  className="px-3 py-1.5 text-sm flex items-center gap-1 text-slate-500 hover:text-purple-600 border border-slate-200 rounded-lg hover:bg-white transition-colors"
+                >
+                  <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
+                  Refresh
+                </button>
+            </div>
+          </div>
+
+          <div className="p-4 overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                  <th className="p-3">Time</th>
+                  <th className="p-3">Patient</th>
+                  <th className="p-3">Contact</th>
+                  <th className="p-3">Fees / Paid</th>
+                  <th className="p-3">Status</th>
+                  <th className="p-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {appointments.length === 0 ? (
+                    <tr>
+                        <td colSpan={6} className="p-8 text-center text-slate-400">No appointments found for today.</td>
+                    </tr>
+                ) : (
+                    appointments.map((apt) => (
+                    <tr key={apt.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="p-3 font-mono text-sm text-slate-600 font-medium">
+                        {editingApt?.id === apt.id ? (
+                            <input 
+                            value={editForm.time}
+                            onChange={e => setEditForm({...editForm, time: e.target.value})}
+                            className="w-32 p-1 border rounded"
+                            placeholder="YYYY-MM-DD h:mm a"
+                            />
+                        ) : apt.time}
+                        </td>
+                        <td className="p-3">
+                        {editingApt?.id === apt.id ? (
+                            <input 
+                            value={editForm.name}
+                            onChange={e => setEditForm({...editForm, name: e.target.value})}
+                            className="w-full p-1 border rounded"
+                            />
+                        ) : (
+                            <div className="font-medium text-slate-800">{apt.name}</div>
+                        )}
+                        <div className="text-xs text-slate-400">ID: {apt.patientId}</div>
+                        </td>
+                        <td className="p-3 text-sm text-slate-600">
+                        {editingApt?.id === apt.id ? (
+                            <input 
+                            value={editForm.phoneNumber}
+                            onChange={e => setEditForm({...editForm, phoneNumber: e.target.value})}
+                            className="w-full p-1 border rounded"
+                            />
+                        ) : apt.phoneNumber}
+                        </td>
+                        <td className="p-3">
+                            {editingApt?.id === apt.id ? (
+                                <div className="flex items-center gap-1">
+                                    <input 
+                                        type="text"
+                                        value={editForm.moneyPaid}
+                                        onChange={e => setEditForm({...editForm, moneyPaid: e.target.value})}
+                                        className="w-20 p-1 border rounded text-right font-mono"
+                                        placeholder="0"
+                                    />
+                                </div>
+                            ) : (
+                                <span className="font-mono text-slate-700 bg-slate-100 px-2 py-0.5 rounded text-xs">
+                                    {apt.moneyPaid || '-'}
+                                </span>
+                            )}
+                        </td>
+                        <td className="p-3">
+                            {editingApt?.id === apt.id ? (
+                                <select 
+                                    value={editForm.status}
+                                    onChange={e => setEditForm({...editForm, status: e.target.value})}
+                                    className="w-full p-1 border rounded text-sm bg-white outline-none focus:ring-1 focus:ring-purple-500"
+                                >
+                                    <option value="pending">Pending</option>
+                                    <option value="completed">Completed</option>
+                                    <option value="cancelled">Cancelled</option>
+                                </select>
+                            ) : (
+                                <span className={`px-2 py-1 rounded-full text-xs font-semibold capitalize ${getStatusColor(apt.status)}`}>
+                                    {apt.status}
+                                </span>
+                            )}
+                        </td>
+                        <td className="p-3 text-right">
+                        {editingApt?.id === apt.id ? (
+                            <div className="flex justify-end gap-2">
+                                <button type="button" onClick={handleSaveEdit} disabled={processingAction} className="p-1 text-green-600 hover:bg-green-50 rounded">
+                                    <Save size={16} />
+                                </button>
+                                <button type="button" onClick={handleCancelEdit} disabled={processingAction} className="p-1 text-red-500 hover:bg-red-50 rounded">
+                                    <X size={16} />
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="flex justify-end gap-1">
+                                <button 
+                                    type="button"
+                                    onClick={() => handleEditClick(apt)}
+                                    className="p-2 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg"
+                                    title="Edit Details"
+                                >
+                                    <Edit2 size={16} />
+                                </button>
+                            </div>
+                        )}
+                        </td>
+                    </tr>
+                    ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Right Column: Patient Lookup (ReadOnly) */}
+      <div className="space-y-6">
+         <div className="bg-purple-50 p-4 rounded-xl border border-purple-100">
+            <h3 className="font-bold text-purple-800 mb-2">Receptionist Actions</h3>
+            <p className="text-sm text-purple-600 mb-2">
+                Use the table on the left to manage today's schedule and track payments.
+            </p>
+         </div>
+
+        {/* Reusing Patient Search but disabling selection logic since receptionist doesn't fill forms */}
+        <PatientSearch 
+            user={user}
+            onSelectRecord={(record) => {
+                alert(`Patient Record View:\n\nDate: ${new Date(record.date).toLocaleDateString()}\nHistory: ${record.history}\nMeds: ${record.medications}`);
+            }} 
+        />
+        <div className="text-xs text-slate-400 italic text-center">
+            * Click a record to view details popup
+        </div>
+      </div>
+
+      {/* Add Appointment Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
+                <div className="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                    <h3 className="font-bold text-slate-800 flex items-center gap-2">
+                        <Plus className="text-purple-600" size={20} />
+                        Add New Appointment
+                    </h3>
+                    <button onClick={() => setShowAddModal(false)} className="text-slate-400 hover:text-slate-600">
+                        <X size={20} />
+                    </button>
+                </div>
+                
+                <form onSubmit={handleAddSubmit} className="p-6 space-y-4">
+                    <div>
+                        <label className="block text-sm font-semibold text-slate-700 mb-1">Patient Name <span className="text-red-500">*</span></label>
+                        <input 
+                            type="text" 
+                            required
+                            className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
+                            placeholder="Full Name"
+                            value={newApt.name}
+                            onChange={e => setNewApt({...newApt, name: e.target.value})}
+                        />
+                    </div>
+                    
+                    <div>
+                        <label className="block text-sm font-semibold text-slate-700 mb-1">Phone Number <span className="text-red-500">*</span></label>
+                        <input 
+                            type="tel" 
+                            required
+                            className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none font-mono"
+                            placeholder="01xxxxxxxxx"
+                            value={newApt.phone}
+                            onChange={e => setNewApt({...newApt, phone: e.target.value})}
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-semibold text-slate-700 mb-1">Date & Time <span className="text-red-500">*</span></label>
+                        <input 
+                            type="datetime-local" 
+                            required
+                            className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-slate-600"
+                            value={newApt.date}
+                            onChange={e => setNewApt({...newApt, date: e.target.value})}
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-semibold text-slate-700 mb-1">Patient ID (Auto-Generated)</label>
+                        <div className="flex gap-2">
+                            <input 
+                                type="text" 
+                                readOnly
+                                className="w-full p-2 border border-slate-200 bg-slate-50 rounded-lg text-slate-500 font-mono"
+                                value={newApt.patientId}
+                            />
+                            <button 
+                                type="button"
+                                onClick={() => setNewApt({...newApt, patientId: generateTempId()})}
+                                className="p-2 text-slate-400 hover:text-purple-600 bg-slate-50 border border-slate-200 rounded-lg"
+                                title="Generate New ID"
+                            >
+                                <RefreshCw size={16} />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="pt-4 flex justify-end gap-3">
+                        <button 
+                            type="button" 
+                            onClick={() => setShowAddModal(false)}
+                            className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors font-medium text-sm"
+                        >
+                            Cancel
+                        </button>
+                        <button 
+                            type="submit" 
+                            disabled={processingAction}
+                            className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium text-sm flex items-center gap-2"
+                        >
+                            {processingAction ? <RefreshCw size={16} className="animate-spin" /> : <Plus size={16} />}
+                            Create Appointment
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+      )}
+    </div>
+  );
+};

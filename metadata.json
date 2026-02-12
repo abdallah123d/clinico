@@ -1,0 +1,7 @@
+{
+  "name": "MediScribe AI",
+  "description": "A medical platform for doctors to record, transcribe, and manage patient notes using AI-powered audio processing.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}

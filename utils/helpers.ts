@@ -1,0 +1,65 @@
+// Helper to generate temporary IDs (Integers only)
+export const generateTempId = () => Math.floor(100000 + Math.random() * 900000).toString();
+
+// Helper: Format DB phone (201xxxxxxxxx@c.us) to Display (01xxxxxxxxx)
+export const formatPhoneForDisplay = (dbPhone: string) => {
+  if (!dbPhone) return '';
+  // Check if it matches expected DB format: 20... @c.us
+  if (dbPhone.endsWith('@c.us')) {
+    const clean = dbPhone.replace('@c.us', '');
+    // Expect 20... -> Replace 20 with 0 for display
+    if (clean.startsWith('20')) {
+      return '0' + clean.slice(2);
+    }
+  }
+  // Return raw if it doesn't match standard patterns or is already clean
+  return dbPhone;
+};
+
+// Helper: Format Display phone (01xxxxxxxxx) to DB (201xxxxxxxxx@c.us)
+export const formatPhoneForDB = (displayPhone: string) => {
+  if (!displayPhone) return '';
+  let clean = displayPhone.trim();
+  if (clean.startsWith('0')) {
+    clean = clean.substring(1); // Remove leading 0
+  }
+  return `20${clean}@c.us`;
+};
+
+export const isValidEgyptPhone = (phone: string) => {
+  // Simple check: Starts with 01 and is 11 digits long
+  return /^01\d{9}$/.test(phone);
+};
+
+// --- Audio Recording Helpers ---
+
+export const getSupportedMimeType = () => {
+  if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') return '';
+  
+  // Strictly enforce WebM/Opus as requested for AI Transcription
+  // This provides the best quality-to-size ratio for Whisper
+  if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+    return 'audio/webm;codecs=opus';
+  }
+  
+  // Fallback to standard webm container if the specific codec string isn't fully supported
+  // Most modern browsers treating 'audio/webm' usually default to Opus anyway
+  if (MediaRecorder.isTypeSupported('audio/webm')) {
+    return 'audio/webm';
+  }
+
+  // If WebM is not supported (e.g., some older iOS versions without configuration), 
+  // return empty to let the browser choose its native default (usually mp4/aac), 
+  // though the user requested strictly WebM/Opus.
+  return ''; 
+};
+
+export const getAudioConstraints = () => ({
+  audio: {
+    channelCount: 1,         // Force Mono (Critical for Whisper)
+    noiseSuppression: true,  // Remove background hiss
+    echoCancellation: true,  // Prevent feedback
+    autoGainControl: true,   // Normalize volume
+    sampleRate: 48000        // High fidelity sample rate
+  }
+});
