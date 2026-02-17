@@ -195,6 +195,31 @@ export const supabaseAuthService = {
   },
 
   /**
+   * Sign In with Google OAuth
+   */
+  signInWithGoogle: async (): Promise<{ error: string | null }> => {
+    if (!supabase) {
+      return { error: "Supabase not configured." };
+    }
+
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin
+        }
+      });
+
+      if (error) {
+        return { error: error.message };
+      }
+      return { error: null };
+    } catch (err) {
+      return { error: 'Failed to initiate Google sign in.' };
+    }
+  },
+
+  /**
    * Sign Out
    */
   signOut: async (): Promise<void> => {
