@@ -1,6 +1,6 @@
 
 import { PatientRecord, WebhookResponse, Appointment, ReceptionistActionPayload } from '../types';
-import { supabaseAuthService, getSupabaseConfig } from './supabaseAuth';
+import { supabaseAuthService, getSupabaseConfig, getSupabaseClient } from './supabaseAuth';
 
 // ****************************************************************************
 // ******************* PROXY CONFIGURATION ************************************
@@ -20,32 +20,32 @@ const getProxyUrl = (target: string): string => {
 const getAuthHeaders = async (contentType = 'application/json'): Promise<HeadersInit> => {
   const token = await supabaseAuthService.getSessionToken();
   const { key } = getSupabaseConfig();
-  
+
   const headers: any = {
     'apikey': key, // Required by Supabase Gateway
   };
-  
+
   if (contentType) {
     headers['Content-Type'] = contentType;
   }
-  
+
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
-  
+
   return headers;
 };
 
 // --- Helper: Parse Multipart Responses ---
 const parseMultipart = (buffer: ArrayBuffer, boundary: string): Blob[] => {
-  console.log(`[Multipart Debug] Parsing buffer of ${buffer.byteLength} bytes with boundary: ${boundary}`);
+  // console.log(`[Multipart Debug] Parsing buffer of ${buffer.byteLength} bytes with boundary: ${boundary}`);
   const uint8 = new Uint8Array(buffer);
-  
+
   // Ensure boundary string starts with --
   const boundaryStr = boundary.startsWith('--') ? boundary : `--${boundary}`;
   const encoder = new TextEncoder();
   const boundaryBytes = encoder.encode(boundaryStr);
-  
+
   const blobs: Blob[] = [];
   let startIndex = -1;
 
@@ -69,276 +69,286 @@ const parseMultipart = (buffer: ArrayBuffer, boundary: string): Blob[] => {
       startIndex = i + boundaryBytes.length;
     }
   }
-  
+
   // Handle last part (often followed by --)
   if (startIndex !== -1 && startIndex < uint8.length) {
-       // Look for trailing -- indicating end of multipart
-       let endOfLastPart = uint8.length;
-       
-       // Scan backwards for --
-       let foundEnd = false;
-       for (let k = endOfLastPart - 1; k > startIndex; k--) {
-          if (uint8[k] === 45 && uint8[k-1] === 45) { // --
-             endOfLastPart = k - 1;
-             foundEnd = true;
-             break;
-          }
-       }
-       
-       // If no -- found, maybe it just ends?
-       if (!foundEnd) {
-           // Strip trailing newlines
-           while (endOfLastPart > startIndex && (uint8[endOfLastPart-1] === 10 || uint8[endOfLastPart-1] === 13)) {
-               endOfLastPart--;
-           }
-       }
+    // Look for trailing -- indicating end of multipart
+    let endOfLastPart = uint8.length;
 
-       if (endOfLastPart > startIndex) {
-            const part = uint8.slice(startIndex, endOfLastPart);
-            const blob = processMultipartPart(part);
-            if(blob) blobs.push(blob);
-       }
+    // Scan backwards for --
+    let foundEnd = false;
+    for (let k = endOfLastPart - 1; k > startIndex; k--) {
+      if (uint8[k] === 45 && uint8[k - 1] === 45) { // --
+        endOfLastPart = k - 1;
+        foundEnd = true;
+        break;
+      }
+    }
+
+    // If no -- found, maybe it just ends?
+    if (!foundEnd) {
+      // Strip trailing newlines
+      while (endOfLastPart > startIndex && (uint8[endOfLastPart - 1] === 10 || uint8[endOfLastPart - 1] === 13)) {
+        endOfLastPart--;
+      }
+    }
+
+    if (endOfLastPart > startIndex) {
+      const part = uint8.slice(startIndex, endOfLastPart);
+      const blob = processMultipartPart(part);
+      if (blob) blobs.push(blob);
+    }
   }
 
-  console.log(`[Multipart Debug] Extracted ${blobs.length} parts.`);
+  // console.log(`[Multipart Debug] Extracted ${blobs.length} parts.`);
   return blobs;
 };
 
 const processMultipartPart = (part: Uint8Array): Blob | null => {
-    // Look for double CRLF (\r\n\r\n) OR (\n\n) separating headers from body
-    let bodyStart = 0;
-    
-    for(let i=0; i < Math.min(part.length - 4, 1024); i++) {
-        // Check \r\n\r\n
-        if(part[i] === 13 && part[i+1] === 10 && part[i+2] === 13 && part[i+3] === 10) {
-            bodyStart = i + 4;
-            break;
+  // Look for double CRLF (\r\n\r\n) OR (\n\n) separating headers from body
+  let bodyStart = 0;
+
+  for (let i = 0; i < Math.min(part.length - 4, 1024); i++) {
+    // Check \r\n\r\n
+    if (part[i] === 13 && part[i + 1] === 10 && part[i + 2] === 13 && part[i + 3] === 10) {
+      bodyStart = i + 4;
+      break;
+    }
+    // Check \n\n
+    if (part[i] === 10 && part[i + 1] === 10) {
+      bodyStart = i + 2;
+      break;
+    }
+  }
+
+  // Fallback: If no headers found, check for image signature at start? 
+  // Or just assume no headers if very short?
+  if (bodyStart === 0) {
+    // Heuristic: Does it look like an image start?
+    if (
+      (part[0] === 0xFF && part[1] === 0xD8) || // JPEG
+      (part[0] === 0x89 && part[1] === 0x50)    // PNG
+    ) {
+      bodyStart = 0;
+    } else {
+      // Maybe headers are just 1 line?
+      for (let i = 0; i < Math.min(part.length, 200); i++) {
+        if (part[i] === 10) {
+          if (i + 1 < part.length && part[i + 1] === 0xFF) { bodyStart = i + 1; break; }
         }
-        // Check \n\n
-        if(part[i] === 10 && part[i+1] === 10) {
-            bodyStart = i + 2;
-            break;
-        }
+      }
     }
-    
-    // Fallback: If no headers found, check for image signature at start? 
-    // Or just assume no headers if very short?
-    if (bodyStart === 0) {
-         // Heuristic: Does it look like an image start?
-         if (
-             (part[0] === 0xFF && part[1] === 0xD8) || // JPEG
-             (part[0] === 0x89 && part[1] === 0x50)    // PNG
-         ) {
-             bodyStart = 0;
-         } else {
-             // Maybe headers are just 1 line?
-             for(let i=0; i < Math.min(part.length, 200); i++) {
-                 if(part[i] === 10) {
-                     if (i + 1 < part.length && part[i+1] === 0xFF) { bodyStart = i + 1; break; }
-                 }
-             }
-         }
-    }
+  }
 
-    // Strip trailing CRLF often left by the boundary split
-    let bodyEnd = part.length;
-    while (bodyEnd > bodyStart && (part[bodyEnd-1] === 10 || part[bodyEnd-1] === 13)) {
-        bodyEnd--;
-    }
+  // Strip trailing CRLF often left by the boundary split
+  let bodyEnd = part.length;
+  while (bodyEnd > bodyStart && (part[bodyEnd - 1] === 10 || part[bodyEnd - 1] === 13)) {
+    bodyEnd--;
+  }
 
-    if (bodyEnd <= bodyStart) {
-        return null;
-    }
+  if (bodyEnd <= bodyStart) {
+    return null;
+  }
 
-    const body = part.slice(bodyStart, bodyEnd);
-    
-    // Determine type
-    let type = 'image/jpeg';
-    if (body[0] === 0x89 && body[1] === 0x50) type = 'image/png';
-    else if (body[0] === 0x47 && body[1] === 0x49) type = 'image/gif';
-    else if (body[0] === 0x52 && body[1] === 0x49) type = 'image/webp';
+  const body = part.slice(bodyStart, bodyEnd);
 
-    return new Blob([body], { type });
+  // Determine type
+  let type = 'image/jpeg';
+  if (body[0] === 0x89 && body[1] === 0x50) type = 'image/png';
+  else if (body[0] === 0x47 && body[1] === 0x49) type = 'image/gif';
+  else if (body[0] === 0x52 && body[1] === 0x49) type = 'image/webp';
+
+  return new Blob([body], { type });
 };
 
 // --- Helper: Sniff Boundary from Body ---
 const sniffBoundary = (uint8: Uint8Array): string | null => {
-    const decoder = new TextDecoder();
-    const headerStr = decoder.decode(uint8.slice(0, 4096)); 
-    const match = headerStr.match(/(?:^|[\r\n]+)--([^\r\n]+)/);
-    
-    if (match && match[1]) {
-        const candidate = match[1].trim();
-        const clean = candidate.replace(/--$/, '');
-        return clean.length > 0 ? clean : null;
-    }
-    
-    return null;
+  const decoder = new TextDecoder();
+  const headerStr = decoder.decode(uint8.slice(0, 4096));
+  const match = headerStr.match(/(?:^|[\r\n]+)--([^\r\n]+)/);
+
+  if (match && match[1]) {
+    const candidate = match[1].trim();
+    const clean = candidate.replace(/--$/, '');
+    return clean.length > 0 ? clean : null;
+  }
+
+  return null;
 };
 
 // --- Helper: Recursive JSON Image Finder ---
-const findAllImagesInJson = (obj: any): string[] => {
-    let images: string[] = [];
-    
-    if (!obj) return images;
+const findAllImagesInJson = (obj: any, depth = 0): string[] => {
+  if (depth > 5) return []; // Limit recursion depth
+  let images: string[] = [];
 
-    if (Array.isArray(obj)) {
-        obj.forEach(item => {
-            images = [...images, ...findAllImagesInJson(item)];
-        });
-        return images;
-    }
+  if (!obj) return images;
 
-    if (typeof obj === 'string') {
-        // Check if string looks like an image URL or Base64
-        const s = obj.trim();
-        if (s.match(/^https?:\/\/.*\.(jpg|jpeg|png|webp|gif)/i) || 
-            s.startsWith('data:image') || 
-            (s.length > 1000 && !s.includes(' '))) {
-            
-            if (s.startsWith('http') || s.startsWith('data:')) return [s];
-            if (s.length > 50 && !s.includes(' ')) return [`data:image/jpeg;base64,${s}`];
-        }
-        return [];
-    }
-
-    if (typeof obj === 'object') {
-        // If object has specific image keys, prioritize them, otherwise scan values
-        if (obj.url && typeof obj.url === 'string') images.push(obj.url);
-        else if (obj.data && typeof obj.data === 'string') {
-            const s = obj.data;
-            if (s.startsWith('http') || s.startsWith('data:')) images.push(s);
-            else images.push(`data:image/jpeg;base64,${s}`);
-        }
-        else {
-            Object.values(obj).forEach(val => {
-                images = [...images, ...findAllImagesInJson(val)];
-            });
-        }
-    }
-
+  if (Array.isArray(obj)) {
+    obj.forEach(item => {
+      images = [...images, ...findAllImagesInJson(item, depth + 1)];
+    });
     return images;
+  }
+
+  if (typeof obj === 'string') {
+    const s = obj.trim();
+    // Skip very long strings that aren't obviously data URIs to avoid regex performance hits
+    if (s.length > 50000 && !s.startsWith('data:')) return [];
+
+    if (s.match(/^https?:\/\/.*\.(jpg|jpeg|png|webp|gif)/i) ||
+      s.startsWith('data:image') ||
+      (s.length > 1000 && !s.includes(' '))) {
+
+      if (s.startsWith('http') || s.startsWith('data:')) return [s];
+      if (s.length > 50 && !s.includes(' ')) return [`data:image/jpeg;base64,${s}`];
+    }
+    return [];
+  }
+
+  if (typeof obj === 'object') {
+    // If object has specific image keys, prioritize them
+    if (obj.url && typeof obj.url === 'string') images.push(obj.url);
+    else if (obj.data && typeof obj.data === 'string') {
+      const s = obj.data;
+      if (s.startsWith('http') || s.startsWith('data:')) images.push(s);
+      else images.push(`data:image/jpeg;base64,${s}`);
+    }
+    else {
+      Object.values(obj).forEach(val => {
+        images = [...images, ...findAllImagesInJson(val, depth + 1)];
+      });
+    }
+  }
+
+  return images;
 }
 
 
 // --- Database Service (Via Edge Function Proxy) ---
 export const dbService = {
-  saveRecord: async (record: any): Promise<any> => {
-    console.log("📝 [Local Log] Saving Record:", record);
-    await new Promise(resolve => setTimeout(resolve, 300));
-    return record;
+  /**
+   * Saves patient encounter to Supabase via RPC.
+   * Upserts based on patient_id.
+   */
+  savePatientEncounter: async (record: PatientRecord): Promise<{ success: boolean; message: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      return { success: false, message: "Supabase client not initialized" };
+    }
+
+    try {
+      const { data, error } = await supabase.rpc('save_patient_encounter', {
+        p_patient_id: parseInt(record.patientId, 10),
+        p_doctor_id: record.doctorId,
+        p_medications: record.medications,
+        p_history: record.history,
+        p_instructions: record.instructions,
+        p_status: record.status,
+        p_date: record.date,
+        p_phone_number: record.phoneNumber,
+        p_clinic_id: record.clinicId || null
+      });
+
+      if (error) throw error;
+
+      return { success: true, message: "Saved to Database" };
+    } catch (error: any) {
+      console.error("RPC Save Error:", error);
+      return { success: false, message: `Database Save Failed: ${error.message}` };
+    }
   },
 
   /**
-   * Fetches daily appointments via Proxy (Target: appointments).
+   * Saves record mock/log (Legacy/Fallback)
    */
-  getDailyAppointments: async (doctorId: string, doctorEmail: string, userRole: string): Promise<Appointment[]> => {
-    const PROXY_URL = getProxyUrl('appointments');
-    const today = new Date().toISOString().split('T')[0];
-    const headers = await getAuthHeaders();
-    
-    (headers as any)['X-User-Role'] = userRole;
+  saveRecord: async (record: PatientRecord): Promise<void> => {
+    // Keep existing implementation or deprecate
+    console.log("Mock Save:", record);
+  },
 
-    const payload = { 
-      doctorId,
-      doctorEmail,
-      date: today
-    };
-
-    console.log("➡️ [Appointments] Requesting:", payload);
+  /**
+   * Fetches daily appointments via Supabase RPC.
+   */
+  getDailyAppointments: async (doctorId: string, doctorEmail: string, userRole: string, clinicId?: string, date?: string): Promise<Appointment[]> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      console.warn("Supabase client not initialized");
+      return [];
+    }
 
     try {
-      const response = await fetch(PROXY_URL, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(payload)
+      const { data, error } = await supabase.rpc('get_appointments_for_role', {
+        p_role: userRole,
+        p_doctor_id: userRole === 'doctor' ? doctorId : null,
+        p_clinic_id: clinicId || null,
+        p_date: date || new Date().toISOString().split('T')[0]
       });
 
-      if (!response.ok) {
-        console.warn(`[Appointments] Fetch failed: ${response.status} ${response.statusText}`);
-        return []; 
+      if (error) {
+        console.warn(`[Appointments] RPC failed: ${error.message}`);
+        return [];
       }
 
-      const data = await response.json();
-      console.log("⬅️ [Appointments] Raw Response:", data);
-      
-      let items: any[] = [];
-      if (Array.isArray(data)) {
-        if (data.length > 0 && data[0] && typeof data[0] === 'object' && Array.isArray(data[0][""])) {
-             items = data[0][""];
-        } else {
-             items = data;
-        }
-      } else if (data && typeof data === 'object') {
-        if (Array.isArray(data[""])) {
-          items = data[""];
-        } else if (Array.isArray(data.output)) {
-          items = data.output;
-        } else if (Array.isArray(data.data)) {
-          items = data.data;
-        }
-      }
-      
-      if (!Array.isArray(items)) {
-          console.warn("⚠️ [Appointments] Parsed items is not an array:", items);
-          return [];
+      if (!data || !Array.isArray(data)) {
+        console.warn("[Appointments] Invalid data returned from RPC:", data);
+        return [];
       }
 
-      const validItems = items.filter(item => item && typeof item === 'object');
-
-      const mapped = validItems.map((item: any) => {
-        const rawTime = item.time || item.visit_date || "00:00";
+      const mapped = data.map((item: any) => {
+        const rawTime = item.visit_date || item.time || "00:00";
         let displayTime = rawTime;
-        
+
         if (typeof rawTime === 'string' && rawTime.includes(' ') && rawTime.length > 12) {
-            const parts = rawTime.split(' ');
-            if (parts.length >= 2) {
-                displayTime = parts.slice(1).join(' ');
-            }
+          const parts = rawTime.split(' ');
+          if (parts.length >= 2) {
+            displayTime = parts.slice(1).join(' ');
+          }
         }
 
-        const moneyPaidVal = item.checkout || item.moneyPaid || item.money_paid || item.amount || item.fees;
+        const moneyPaidVal = item.checkout || item.money_paid || item.moneyPaid || "0";
 
         return {
           id: item.id ? String(item.id) : `apt-${Math.random()}`,
-          patientId: item.patientId || item.patient_id || "0",
-          name: item.name || item.patientName || item.pateint_name || "Unknown",
-          phoneNumber: item.phoneNumber || item.phone || item.patient_phone || "",
+          patientId: item.patient_id || item.patientId || "0",
+          name: item.pateint_name || item.patient_name || item.name || "Unknown",
+          phoneNumber: item.patient_phone || item.phone_number || item.phoneNumber || "",
           time: displayTime,
           fullDateTime: rawTime,
-          status: (item.status === 'completed' || item.status === 'cancelled') ? item.status : 'pending',
-          moneyPaid: moneyPaidVal !== undefined && moneyPaidVal !== null ? String(moneyPaidVal) : ""
+          status: (item.status === 'completed' || item.status === 'confirmed' || item.status === 'cancelled')
+            ? (item.status === 'confirmed' ? 'completed' : item.status)
+            : 'pending',
+          moneyPaid: moneyPaidVal !== undefined && moneyPaidVal !== null ? String(moneyPaidVal) : "",
+          clinicId: item.clinic_id || undefined
         };
       });
 
-      console.log("✅ [Appointments] Mapped Items:", mapped);
       return mapped;
 
     } catch (error) {
-      console.error("❌ [Appointments] Error:", error);
+      console.error("[Appointments] Error:", error);
       return [];
     }
   },
 
   /**
-   * Sends a Receptionist Action via Proxy (Target: reception).
+   * Sends a Receptionist Action via Supabase RPC.
    */
   sendReceptionistAction: async (payload: ReceptionistActionPayload): Promise<boolean> => {
-    const PROXY_URL = getProxyUrl('reception');
-    const headers = await getAuthHeaders();
-    console.log(`➡️ [Receptionist] Sending Action [${payload.action}]:`, payload);
+    // console.log(`➡️ [Receptionist] Sending Action [${payload.action}] via RPC`);
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      throw new Error("Supabase client not initialized");
+    }
 
     try {
-      const response = await fetch(PROXY_URL, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(payload)
-      });
+      const { data, error } = await supabase.rpc('handle_receptionist_action', { payload: payload });
 
-      if (!response.ok) {
-        throw new Error(`Proxy/Webhook Error: ${response.status}`);
+      if (error) {
+        throw error;
       }
-      console.log("⬅️ [Receptionist] Action Success");
+
+      // console.log("⬅️ [Receptionist] Action Success:", data);
       return true;
     } catch (error) {
       console.error("❌ [Receptionist] Action Failed:", error);
@@ -347,116 +357,356 @@ export const dbService = {
   },
 
   /**
-   * Fetches patient history via Proxy (Target: history).
+   * Fetches patient history via Supabase RPC.
+   * Supports search by Patient ID, Date, or Phone Number.
    */
-  getRecordsByPatientId: async (patientId: string | number, doctorId?: string, date?: string): Promise<PatientRecord[]> => {
-    const PROXY_URL = getProxyUrl('history');
-    const headers = await getAuthHeaders();
-    
-    let idInt: number | undefined = undefined;
-
-    if (patientId !== '' && patientId !== undefined && patientId !== null) {
-       const parsed = typeof patientId === 'string' ? parseInt(patientId, 10) : patientId;
-       if (!isNaN(parsed)) {
-          idInt = parsed;
-       } else if (typeof patientId === 'string' && patientId.trim() !== '') {
-          throw new Error("Patient ID must be a valid integer.");
-       }
-    }
-    
-    if (idInt === undefined && !date) {
-       return [];
+  getRecordsByPatientId: async (patientId: string | number, doctorId?: string | null, date?: string, phoneNumber?: string, clinicId?: string): Promise<PatientRecord[]> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      console.warn("Supabase client not initialized");
+      return [];
     }
 
-    const payload: any = { 
-      doctorId: doctorId 
+    const params: any = {
+      p_doctor_id: doctorId || null,
+      p_patient_id: null,
+      p_date: null,
+      p_phone_number: null,
+      p_clinic_id: clinicId || null
     };
 
-    if (idInt !== undefined) {
-      payload.patientId = idInt;
-    }
-    if (date) {
-      payload.date = date;
+    if (patientId !== '' && patientId !== undefined && patientId !== null) {
+      const parsed = typeof patientId === 'string' ? parseInt(patientId, 10) : patientId;
+      if (!isNaN(parsed)) {
+        params.p_patient_id = parsed;
+      }
     }
 
-    console.log("➡️ [History] Requesting Records:", payload);
+    if (date) {
+      params.p_date = date;
+    }
+
+    if (phoneNumber && phoneNumber.trim() !== '') {
+      params.p_phone_number = phoneNumber.trim();
+    }
+
+    if (!params.p_patient_id && !params.p_date && !params.p_phone_number) {
+      return [];
+    }
 
     try {
-      const response = await fetch(PROXY_URL, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(payload)
-      });
+      const { data, error } = await supabase.rpc('get_patient_records', params);
 
-      if (!response.ok) {
-        throw new Error(`History Retrieval failed: ${response.status} ${response.statusText}`);
+      if (error) {
+        throw error;
       }
 
-      const data = await response.json();
-      console.log("⬅️ [History] Raw Response:", data);
-      
-      const normalize = (item: any): PatientRecord => {
-        const root = item.output || item;
-        return {
-          id: root.id || `ext-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-          patientId: root.patientId?.toString() || root.patient_id?.toString() || (idInt ? idInt.toString() : 'Unknown'),
-          date: root.date || new Date().toISOString(),
-          history: root.history || root.History || '',
-          medications: root.medications || root.Medications || '',
-          instructions: root.instructions || root.Instructions || '',
-          phoneNumber: root.phoneNumber || root.PhoneNumber || root.phone || root.Phone || root.phone_number || '',
-          doctorId: root.doctorId || root.doctor_id || '',
-          doctorEmail: root.doctorEmail || root.doctor_email || '',
-          status: 'confirmed'
-        };
-      };
-
-      let records: PatientRecord[] = [];
-
-      if (Array.isArray(data)) {
-        records = data.map(normalize);
-      } else if (data && typeof data === 'object') {
-        if (Array.isArray(data.records)) {
-          records = data.records.map(normalize);
-        } else if (Array.isArray(data.data)) {
-          records = data.data.map(normalize);
-        } else if (data.patientId !== undefined || data.patient_id !== undefined || data.history !== undefined || data.History !== undefined) {
-            records = [normalize(data)];
-        }
+      if (!data || !Array.isArray(data)) {
+        return [];
       }
 
-      console.log("✅ [History] Processed Records:", records);
+      // Map RPC result (snake_case from patient_encounters table) to PatientRecord
+      const records: PatientRecord[] = data.map((item: any) => ({
+        id: item.id ? String(item.id) : `ext-${Date.now()}-${Math.random()}`,
+        // CORRECTED: Prioritize patient_id
+        patientId: item.patient_id?.toString() || item.pateint_id?.toString() || (params.p_patient_id ? params.p_patient_id.toString() : 'Unknown'),
+        // Use encounter_date from DB, or created_at, or today
+        date: item.encounter_date || item.created_at || new Date().toISOString(),
+        history: item.history || '',
+        medications: item.medications || '',
+        instructions: item.instructions || '',
+        phoneNumber: item.phone_number || item.patient_phone || '',
+        patientName: item.patient_name || '', // Map name
+        doctorId: item.doctor_id || doctorId || '',
+        doctorEmail: '', // Not returned by RPC usually
+        status: (item.status === 'confirmed' || item.status === 'draft') ? item.status : 'confirmed'
+      }));
+
+      // console.log("✅ [History] Processed Records:", records);
       return records;
+
     } catch (error) {
       console.error("❌ [History] Error:", error);
       throw error;
     }
+  },
+  /**
+   * Sets the doctor's display name (One-time operation).
+   */
+  setDoctorDisplayName: async (name: string): Promise<{ success: boolean; message: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, message: "Supabase client not initialized" };
+
+    try {
+      const { data, error } = await supabase.rpc('set_doctor_display_name', { p_name: name });
+      if (error) throw error;
+      return data; // { success: boolean, message: string }
+    } catch (error: any) {
+      console.error("RPC Set Name Error:", error);
+      return { success: false, message: error.message };
+    }
+  },
+
+  /**
+   * Gets the doctor's display name.
+   */
+  getDoctorDisplayName: async (): Promise<{ found: boolean; name?: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { found: false };
+
+    try {
+      const { data, error } = await supabase.rpc('get_doctor_display_name');
+      if (error) throw error;
+      return data; // { found: boolean, name?: string }
+    } catch (error) {
+      // console.warn("RPC Get Name Error (might be not set yet):", error);
+      return { found: false };
+    }
+  },
+
+  /**
+   * Fetches top 10 common items for a category.
+   */
+  getDoctorTopItems: async (category: 'medication' | 'history' | 'instruction'): Promise<{ content: string; usage_count: number }[]> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return [];
+
+    try {
+      const { data, error } = await supabase.rpc('get_doctor_top_items', { p_category: category });
+      if (error) throw error;
+      return data || [];
+    } catch (error) {
+      console.error(`RPC Top Items Error (${category}):`, error);
+      return [];
+    }
+  },
+
+  /**
+   * Fetches doctor earnings for a period (clinic-scoped).
+   */
+  getDoctorEarnings: async (period: 'day' | 'month' | 'year' | 'all', date?: string, clinicId?: string): Promise<{ period: string; total: number; start_date: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { period, total: 0, start_date: '' };
+
+    try {
+      const { data, error } = await supabase.rpc('get_doctor_earnings', {
+        p_period: period,
+        p_date: date || new Date().toISOString().split('T')[0],
+        p_clinic_id: clinicId || null
+      });
+
+      if (error) throw error;
+      return data;
+    } catch (error) {
+      console.error("RPC Earnings Error:", error);
+      return { period, total: 0, start_date: '' };
+    }
+  },
+
+  // --- Clinic Management ---
+
+  /**
+   * Get all clinics for the current doctor.
+   */
+  getClinics: async (): Promise<{ id: string; name: string; address?: string; phone?: string }[]> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return [];
+
+    try {
+      const { data, error } = await supabase.rpc('get_doctor_clinics');
+      if (error) throw error;
+      return data || [];
+    } catch (error) {
+      console.error("RPC Get Clinics Error:", error);
+      return [];
+    }
+  },
+
+  /**
+   * Create a new clinic.
+   */
+  createClinic: async (name: string, address?: string, phone?: string, location?: string, activeDays?: string[]): Promise<{ success: boolean; clinic_id?: string; message: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, message: 'Supabase not initialized' };
+
+    try {
+      const { data, error } = await supabase.rpc('create_clinic', {
+        p_name: name,
+        p_address: address || null,
+        p_phone: phone || null,
+        p_location: location || null,
+        p_active_days: activeDays || null
+      });
+      if (error) throw error;
+      return data;
+    } catch (error: any) {
+      console.error("RPC Create Clinic Error:", error);
+      return { success: false, message: error.message };
+    }
+  },
+
+  /**
+   * Assign a receptionist to a clinic by email.
+   */
+  assignReceptionist: async (clinicId: string, email: string): Promise<{ success: boolean; message: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, message: 'Supabase not initialized' };
+
+    try {
+      const { data, error } = await supabase.rpc('assign_receptionist', {
+        p_clinic_id: clinicId,
+        p_receptionist_email: email
+      });
+      if (error) throw error;
+      return data;
+    } catch (error: any) {
+      console.error("RPC Assign Receptionist Error:", error);
+      return { success: false, message: error.message };
+    }
+  },
+
+  /**
+   * Get all staff assigned to a clinic (Doctor only).
+   */
+  getClinicStaff: async (clinicId: string): Promise<any[]> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return [];
+
+    try {
+      const { data, error } = await supabase.rpc('get_clinic_staff', {
+        p_clinic_id: clinicId
+      });
+      if (error) throw error;
+      return data || [];
+    } catch (error: any) {
+      console.error("RPC Get Clinic Staff Error:", error);
+      return [];
+    }
+  },
+
+  /**
+   * Remove a staff member from a clinic (Doctor only).
+   */
+  removeClinicStaff: async (clinicId: string, userId: string): Promise<{ success: boolean; message: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, message: 'Supabase not initialized' };
+
+    try {
+      const { data, error } = await supabase.rpc('remove_clinic_staff', {
+        p_clinic_id: clinicId,
+        p_user_id: userId
+      });
+      if (error) throw error;
+      return data;
+    } catch (error: any) {
+      console.error("RPC Remove Clinic Staff Error:", error);
+      return { success: false, message: error.message };
+    }
+  },
+
+  // ── Head Management RPCs ──────────────────────────────────────────────
+
+  /**
+   * Assign a Head to a clinic by email (Doctor only).
+   */
+  assignHead: async (clinicId: string, email: string): Promise<{ success: boolean; message: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, message: 'Supabase not initialized' };
+    try {
+      const { data, error } = await supabase.rpc('assign_head', {
+        p_clinic_id: clinicId,
+        p_head_email: email
+      });
+      if (error) throw error;
+      return data;
+    } catch (error: any) {
+      console.error("RPC Assign Head Error:", error);
+      return { success: false, message: error.message };
+    }
+  },
+
+  /**
+   * Get all heads assigned to a clinic (Doctor only).
+   */
+  getClinicHeads: async (clinicId: string): Promise<any[]> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return [];
+    try {
+      const { data, error } = await supabase.rpc('get_clinic_heads', { p_clinic_id: clinicId });
+      if (error) throw error;
+      return data || [];
+    } catch (error: any) {
+      console.error("RPC Get Clinic Heads Error:", error);
+      return [];
+    }
+  },
+
+  /**
+   * Remove a Head from a clinic (Doctor only).
+   */
+  removeClinicHead: async (clinicId: string, userId: string): Promise<{ success: boolean; message: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, message: 'Supabase not initialized' };
+    try {
+      const { data, error } = await supabase.rpc('remove_clinic_head', {
+        p_clinic_id: clinicId,
+        p_user_id: userId
+      });
+      if (error) throw error;
+      return data;
+    } catch (error: any) {
+      console.error("RPC Remove Clinic Head Error:", error);
+      return { success: false, message: error.message };
+    }
+  },
+
+  /**
+   * Get patient count for a clinic by period (day/month/year).
+   */
+  getClinicPatientCount: async (clinicId: string, period: string = 'day', date?: string): Promise<{ count: number; period: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { count: 0, period };
+    try {
+      const { data, error } = await supabase.rpc('get_clinic_patient_count', {
+        p_clinic_id: clinicId,
+        p_period: period,
+        p_date: date || new Date().toISOString().split('T')[0]
+      });
+      if (error) throw error;
+      return data || { count: 0, period };
+    } catch (error: any) {
+      console.error("RPC Get Clinic Patient Count Error:", error);
+      return { count: 0, period };
+    }
   }
 };
 
+
 // --- Photo Service (Upload/Retrieve) ---
 export const photoService = {
-  
+
   // Upload photo (Receptionist)
   uploadPatientPhoto: async (patientId: string, file: File): Promise<boolean> => {
-    const PROXY_URL = getProxyUrl('photos');
-    const token = await supabaseAuthService.getSessionToken();
-    const { key } = getSupabaseConfig();
-    
+    const config = getSupabaseConfig();
+    const targetUrl = config.photosUrl || getProxyUrl('photos');
+
     const formData = new FormData();
     formData.append('file', file);
     formData.append('patientId', patientId);
-    formData.append('action', 'upload'); 
+    formData.append('action', 'upload');
 
-    const headers: any = {
-        'apikey': key
-    };
+    const headers: any = {}; // Fetch handles multipart boundary
+
+    // Always add Auth/ApiKey
+    const token = await supabaseAuthService.getSessionToken();
+    const { key } = config;
+    headers['apikey'] = key;
     if (token) headers['Authorization'] = `Bearer ${token}`;
-    
+
     console.log(`➡️ [Photo Upload] Sending file for Patient ${patientId}: ${file.name} (${file.size} bytes)`);
 
     try {
-      const response = await fetch(PROXY_URL, {
+      const response = await fetch(targetUrl, {
         method: 'POST',
         headers,
         body: formData
@@ -465,7 +715,7 @@ export const photoService = {
       if (!response.ok) {
         throw new Error(`Upload failed: ${response.statusText}`);
       }
-      console.log("⬅️ [Photo Upload] Success");
+      // console.log("⬅️ [Photo Upload] Success");
       return true;
     } catch (error) {
       console.error("❌ [Photo Upload] Error:", error);
@@ -473,22 +723,29 @@ export const photoService = {
     }
   },
 
-  // Retrieve Photos (Doctor) - Robustly Handle Binary vs JSON vs Multipart
+  // Retrieve Photos (Doctor)
   getPatientPhotos: async (patientId: string): Promise<string[]> => {
-    const PROXY_URL = getProxyUrl('photos');
-    const headers = await getAuthHeaders();
-    
-    (headers as any)['X-Operation'] = 'retrieve';
+    const config = getSupabaseConfig();
+    const targetUrl = config.photosUrl || getProxyUrl('photos');
+
+    const headers: any = { 'Content-Type': 'application/json' };
+
+    // Always add Auth/ApiKey
+    const authHeaders = await getAuthHeaders();
+    Object.assign(headers, authHeaders);
+    if (!config.photosUrl) {
+      (headers as any)['X-Operation'] = 'retrieve';
+    }
 
     console.log(`➡️ [Photo Retrieval] Requesting photos for Patient ${patientId}`);
 
     try {
-      const response = await fetch(PROXY_URL, {
+      const response = await fetch(targetUrl, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           patientId,
-          action: 'retrieve' 
+          action: 'retrieve'
         })
       });
 
@@ -506,20 +763,20 @@ export const photoService = {
       // --- Scenario A: Multipart Response (With or Without Header) ---
       let boundary: string | null = null;
       if (contentType.includes('multipart')) {
-         const boundaryMatch = contentType.match(/boundary=(?:"([^"]+)"|([^;]+))/i);
-         boundary = boundaryMatch ? (boundaryMatch[1] || boundaryMatch[2]) : null;
+        const boundaryMatch = contentType.match(/boundary=(?:"([^"]+)"|([^;]+))/i);
+        boundary = boundaryMatch ? (boundaryMatch[1] || boundaryMatch[2]) : null;
       }
       if (!boundary) {
-         const uint8 = new Uint8Array(arrayBuffer);
-         boundary = sniffBoundary(uint8);
+        const uint8 = new Uint8Array(arrayBuffer);
+        boundary = sniffBoundary(uint8);
       }
       if (boundary) {
-         console.log("🔍 [Photo Debug] Multipart boundary detected:", boundary);
-         const blobs = parseMultipart(arrayBuffer, boundary);
-         if (blobs.length > 0) {
-            console.log(`✅ [Photo Debug] Extracted ${blobs.length} images from Multipart.`);
-            return blobs.map(blob => URL.createObjectURL(blob));
-         }
+        // console.log("🔍 [Photo Debug] Multipart boundary detected:", boundary);
+        const blobs = parseMultipart(arrayBuffer, boundary);
+        if (blobs.length > 0) {
+          // console.log(`✅ [Photo Debug] Extracted ${blobs.length} images from Multipart.`);
+          return blobs.map(blob => URL.createObjectURL(blob));
+        }
       }
 
       // --- Scenario B: JSON Response (Recursive Universal Search) ---
@@ -530,84 +787,84 @@ export const photoService = {
         const textDecoder = new TextDecoder('utf-8');
         const snippet = textDecoder.decode(arrayBuffer.slice(0, 50000));
         const trimmed = snippet.trim();
-        
+
         if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-             const fullText = textDecoder.decode(arrayBuffer);
-             try {
-                jsonData = JSON.parse(fullText);
-                isJson = true;
-             } catch(e) { }
+          const fullText = textDecoder.decode(arrayBuffer);
+          try {
+            jsonData = JSON.parse(fullText);
+            isJson = true;
+          } catch (e) { }
         }
       } catch (e) { }
 
       if (isJson && jsonData) {
-             console.log("🔍 [Photo Debug] JSON Response Detected");
-             const foundImages = findAllImagesInJson(jsonData);
-             if (foundImages.length > 0) {
-                 console.log(`✅ [Photo Debug] Recursively found ${foundImages.length} images in JSON.`);
-                 return foundImages;
-             }
+        // console.log("🔍 [Photo Debug] JSON Response Detected");
+        const foundImages = findAllImagesInJson(jsonData);
+        if (foundImages.length > 0) {
+          // console.log(`✅ [Photo Debug] Recursively found ${foundImages.length} images in JSON.`);
+          return foundImages;
+        }
       }
 
       // --- Scenario C: Concatenated Binary Files (EOI-Aware) ---
       const uint8 = new Uint8Array(arrayBuffer);
       const starts: { pos: number, type: string }[] = [];
       const validStarts: { pos: number, type: string }[] = [];
-      
+
       // 1. Scan for all potential Start of Image markers
-      for(let i=0; i < uint8.length - 12; i++) { 
-        if (uint8[i] === 0xFF && uint8[i+1] === 0xD8) starts.push({ pos: i, type: 'jpeg' }); // JPEG SOI
-        else if (uint8[i] === 0x89 && uint8[i+1] === 0x50 && uint8[i+2] === 0x4E && uint8[i+3] === 0x47) starts.push({ pos: i, type: 'png' }); // PNG Signature
+      for (let i = 0; i < uint8.length - 12; i++) {
+        if (uint8[i] === 0xFF && uint8[i + 1] === 0xD8) starts.push({ pos: i, type: 'jpeg' }); // JPEG SOI
+        else if (uint8[i] === 0x89 && uint8[i + 1] === 0x50 && uint8[i + 2] === 0x4E && uint8[i + 3] === 0x47) starts.push({ pos: i, type: 'png' }); // PNG Signature
       }
 
-      console.log(`🔍 [Photo Debug] Binary Scan found ${starts.length} potential start markers.`);
+      // console.log(`🔍 [Photo Debug] Binary Scan found ${starts.length} potential start markers.`);
 
       if (starts.length > 0) {
-         // Always accept the first marker
-         validStarts.push(starts[0]);
+        // Always accept the first marker
+        validStarts.push(starts[0]);
 
-         for (let i = 1; i < starts.length; i++) {
-            const currentStart = starts[i];
-            const prevStart = validStarts[validStarts.length-1];
-            
-            // For JPEGs, check if we saw an EOI (FF D9) after the previous start but before this current start
-            // This filters out thumbnails embedded inside the EXIF of the previous image
-            if (currentStart.type === 'jpeg' && prevStart.type === 'jpeg') {
-                let foundEOI = false;
-                // Scan backwards from current start to previous start
-                // We only need to find ONE EOI in between to confirm separation
-                for (let k = currentStart.pos - 2; k > prevStart.pos + 200; k--) {
-                    if (uint8[k] === 0xFF && uint8[k+1] === 0xD9) {
-                        foundEOI = true;
-                        break;
-                    }
-                }
-                
-                if (foundEOI) {
-                    validStarts.push(currentStart);
-                } else {
-                     console.log(`   - Skipping embedded JPEG marker at ${currentStart.pos} (No EOI found since ${prevStart.pos})`);
-                }
-            } else {
-                // For mixed types or PNGs, just rely on distance for now (fallback)
-                if (currentStart.pos - prevStart.pos > 3000) {
-                    validStarts.push(currentStart);
-                }
+        for (let i = 1; i < starts.length; i++) {
+          const currentStart = starts[i];
+          const prevStart = validStarts[validStarts.length - 1];
+
+          // For JPEGs, check if we saw an EOI (FF D9) after the previous start but before this current start
+          // This filters out thumbnails embedded inside the EXIF of the previous image
+          if (currentStart.type === 'jpeg' && prevStart.type === 'jpeg') {
+            let foundEOI = false;
+            // Scan backwards from current start to previous start
+            // We only need to find ONE EOI in between to confirm separation
+            for (let k = currentStart.pos - 2; k > prevStart.pos + 200; k--) {
+              if (uint8[k] === 0xFF && uint8[k + 1] === 0xD9) {
+                foundEOI = true;
+                break;
+              }
             }
-         }
+
+            if (foundEOI) {
+              validStarts.push(currentStart);
+            } else {
+              // console.log(`   - Skipping embedded JPEG marker at ${currentStart.pos} (No EOI found since ${prevStart.pos})`);
+            }
+          } else {
+            // For mixed types or PNGs, just rely on distance for now (fallback)
+            if (currentStart.pos - prevStart.pos > 3000) {
+              validStarts.push(currentStart);
+            }
+          }
+        }
       }
 
       if (validStarts.length > 1) {
-         console.log(`✅ [Photo Debug] Splitting into ${validStarts.length} images.`);
-         const potentialBlobs: Blob[] = [];
-         for(let i=0; i<validStarts.length; i++) {
-             const start = validStarts[i].pos;
-             const end = (i === validStarts.length - 1) ? uint8.length : validStarts[i+1].pos;
-             const slice = uint8.slice(start, end);
-             const type = validStarts[i].type === 'png' ? 'image/png' : 'image/jpeg';
-             potentialBlobs.push(new Blob([slice], { type }));
-         }
-         return potentialBlobs.map(b => URL.createObjectURL(b));
+        // console.log(`✅ [Photo Debug] Splitting into ${validStarts.length} images.`);
+        const potentialBlobs: Blob[] = [];
+        for (let i = 0; i < validStarts.length; i++) {
+          const start = validStarts[i].pos;
+          const end = (i === validStarts.length - 1) ? uint8.length : validStarts[i + 1].pos;
+          const slice = uint8.slice(start, end);
+          const type = validStarts[i].type === 'png' ? 'image/png' : 'image/jpeg';
+          potentialBlobs.push(new Blob([slice], { type }));
+        }
+        return potentialBlobs.map(b => URL.createObjectURL(b));
       }
 
       // --- Scenario D: Single Binary Blob Fallback ---
@@ -625,25 +882,25 @@ export const photoService = {
       console.error("❌ [Photo Retrieval] Error:", error);
       return [];
     }
-  }
+  },
 };
 
 // --- Transcription Service (Audio Processing & Data Save) ---
 export const transcriptionService = {
-  
+
   // Send Audio for Transcription
   processAudio: async (audioBlob: Blob, source: string = 'recorder'): Promise<WebhookResponse> => {
     const PROXY_URL = getProxyUrl('transcription');
     const token = await supabaseAuthService.getSessionToken();
     const { key } = getSupabaseConfig();
-    
+
     const formData = new FormData();
     // Explicitly set the filename to .webm to ensure the backend receives it as such.
     formData.append('file', audioBlob, 'recording.webm');
     formData.append('source', source);
 
     const headers: any = {
-        'apikey': key
+      'apikey': key
     };
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
@@ -661,8 +918,8 @@ export const transcriptionService = {
       }
 
       let data = await response.json();
-      console.log("⬅️ [Transcription] Response:", data);
-      
+      // console.log("⬅️ [Transcription] Response:", data);
+
       // Handle array response (common with n8n/make)
       if (Array.isArray(data)) {
         data = data[0] || {};
@@ -675,7 +932,7 @@ export const transcriptionService = {
         // Common keys where transcription might hide
         return obj.text || obj.transcription || obj.output || obj.result || obj.content || obj.message || '';
       };
-      
+
       const fallbackText = findString(data);
 
       return {
@@ -693,13 +950,18 @@ export const transcriptionService = {
 
   // Send Final Data to Webhook
   sendConfirmedData: async (data: any): Promise<boolean> => {
-    const PROXY_URL = getProxyUrl('save');
-    const headers = await getAuthHeaders();
-    
-    console.log("➡️ [Save] Sending confirmed data:", data);
+    const config = getSupabaseConfig();
+    const targetUrl = config.saveUrl || getProxyUrl('save');
+
+    const headers: any = { 'Content-Type': 'application/json' };
+    // Always add Auth/ApiKey
+    const authHeaders = await getAuthHeaders();
+    Object.assign(headers, authHeaders);
+
+    console.log("➡️ [Save] Sending confirmed data");
 
     try {
-      const response = await fetch(PROXY_URL, {
+      const response = await fetch(targetUrl, {
         method: 'POST',
         headers,
         body: JSON.stringify(data)
@@ -708,7 +970,7 @@ export const transcriptionService = {
       if (!response.ok) {
         throw new Error(`Save failed: ${response.statusText}`);
       }
-      console.log("⬅️ [Save] Success");
+      // console.log("⬅️ [Save] Success");
       return true;
     } catch (error) {
       console.error("❌ [Save] Error:", error);
@@ -727,7 +989,7 @@ export const transcriptionService = {
         headers,
         body: JSON.stringify({ ping: true })
       });
-      
+
       if (response.ok || response.status === 400 || response.status === 422) {
         return { success: true, message: "Connection Successful" };
       } else {

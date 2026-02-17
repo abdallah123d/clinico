@@ -10,9 +10,9 @@ interface AppointmentSidebarProps {
   onRefresh: () => void;
 }
 
-export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = ({ 
-  appointments, 
-  isLoading, 
+export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = React.memo(({
+  appointments,
+  isLoading,
   onSelectAppointment,
   selectedAppointmentId,
   onRefresh
@@ -20,8 +20,8 @@ export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
 
   // Calculate Counts
-  const pendingCount = appointments.filter(a => a.status === 'pending').length;
-  const completedCount = appointments.filter(a => a.status === 'completed').length;
+  const pendingCount = React.useMemo(() => appointments.filter(a => a.status === 'pending').length, [appointments]);
+  const completedCount = React.useMemo(() => appointments.filter(a => a.status === 'completed').length, [appointments]);
 
   const getStatusStyle = (status: string) => {
     switch (status) {
@@ -47,7 +47,7 @@ export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = ({
   };
 
   // Filter appointments based on search term
-  const filteredAppointments = appointments.filter(apt => {
+  const filteredAppointments = React.useMemo(() => appointments.filter(apt => {
     const term = searchTerm.toLowerCase().trim();
     if (!term) return true;
     return (
@@ -55,11 +55,11 @@ export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = ({
       apt.phoneNumber.includes(term) ||
       apt.patientId.toString().includes(term)
     );
-  });
+  }), [appointments, searchTerm]);
 
   return (
     <section className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col h-[550px]">
-      
+
       {/* Header with Stats */}
       <div className="p-4 border-b border-slate-100 bg-slate-50 space-y-3">
         <div className="flex justify-between items-center mb-1">
@@ -71,7 +71,7 @@ export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = ({
             <span className="text-xs bg-slate-200 px-2 py-1 rounded-full text-slate-600 font-medium">
               Total: {appointments.length}
             </span>
-            <button 
+            <button
               onClick={onRefresh}
               disabled={isLoading}
               className="p-1 text-slate-500 hover:text-medical-600 hover:bg-white rounded-full transition-all"
@@ -84,26 +84,26 @@ export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = ({
 
         {/* Counters */}
         <div className="flex gap-2 text-xs">
-           <div className="flex-1 bg-amber-50 border border-amber-100 p-2 rounded text-center flex items-center justify-center gap-1 text-amber-800 font-semibold">
-              <Clock size={12} /> Pending: {pendingCount}
-           </div>
-           <div className="flex-1 bg-green-50 border border-green-100 p-2 rounded text-center flex items-center justify-center gap-1 text-green-800 font-semibold">
-              <CheckCircle size={12} /> Done: {completedCount}
-           </div>
+          <div className="flex-1 bg-amber-50 border border-amber-100 p-2 rounded text-center flex items-center justify-center gap-1 text-amber-800 font-semibold">
+            <Clock size={12} /> Pending: {pendingCount}
+          </div>
+          <div className="flex-1 bg-green-50 border border-green-100 p-2 rounded text-center flex items-center justify-center gap-1 text-green-800 font-semibold">
+            <CheckCircle size={12} /> Done: {completedCount}
+          </div>
         </div>
 
         {/* Search Input */}
         <div className="relative">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input 
-            type="text" 
-            placeholder="Search name, phone..." 
+          <input
+            type="text"
+            placeholder="Search name, phone..."
             className="w-full pl-9 pr-8 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-medical-500 bg-white placeholder:text-slate-400"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
           {searchTerm && (
-            <button 
+            <button
               onClick={() => setSearchTerm('')}
               className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
             >
@@ -140,12 +140,12 @@ export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = ({
                   </span>
                 </div>
               </div>
-              
+
               <div className="flex items-center gap-2 mb-1">
                 <User size={14} className="text-slate-400" />
                 <h3 className="font-semibold text-slate-800 text-sm truncate">{apt.name}</h3>
               </div>
-              
+
               <div className="flex items-center gap-2">
                 <Phone size={14} className="text-slate-400" />
                 <p className="text-xs text-slate-600 font-mono">{apt.phoneNumber}</p>
@@ -162,4 +162,4 @@ export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = ({
       </div>
     </section>
   );
-};
+});

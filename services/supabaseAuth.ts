@@ -4,6 +4,11 @@ import { User } from '../types';
 // Storage keys for persisting config
 const STORAGE_KEY_URL = 'mediScribe_supabase_url';
 const STORAGE_KEY_KEY = 'mediScribe_supabase_key';
+const STORAGE_KEY_APPOINTMENTS_URL = 'mediScribe_appointments_url';
+const STORAGE_KEY_HISTORY_URL = 'mediScribe_history_url';
+const STORAGE_KEY_SAVE_URL = 'mediScribe_save_url';
+const STORAGE_KEY_RECEPTION_URL = 'mediScribe_reception_url';
+const STORAGE_KEY_PHOTOS_URL = 'mediScribe_photos_url';
 
 // Default credentials (Hardcoded for this project)
 const DEFAULT_URL = 'https://pjniksxdemjbvqhjqvrr.supabase.co';
@@ -12,6 +17,11 @@ const DEFAULT_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS
 // Load from storage or use defaults
 let supabaseUrl = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_URL;
 let supabaseKey = localStorage.getItem(STORAGE_KEY_KEY) || DEFAULT_KEY;
+let appointmentsUrl = localStorage.getItem(STORAGE_KEY_APPOINTMENTS_URL) || '';
+let historyUrl = localStorage.getItem(STORAGE_KEY_HISTORY_URL) || '';
+let saveUrl = localStorage.getItem(STORAGE_KEY_SAVE_URL) || '';
+let receptionUrl = localStorage.getItem(STORAGE_KEY_RECEPTION_URL) || '';
+let photosUrl = localStorage.getItem(STORAGE_KEY_PHOTOS_URL) || '';
 
 // Initialize Client
 let supabase: SupabaseClient | null = null;
@@ -26,10 +36,34 @@ try {
  * Updates the Supabase configuration at runtime.
  * Called from the Settings UI.
  */
-export const updateSupabaseConfig = (url: string, key: string) => {
+export const updateSupabaseConfig = (
+  url: string,
+  key: string,
+  urls?: {
+    appointments?: string;
+    history?: string;
+    save?: string;
+    reception?: string;
+    photos?: string;
+  }
+) => {
   supabaseUrl = url || DEFAULT_URL;
   supabaseKey = key || DEFAULT_KEY;
-  
+
+  if (urls) {
+    appointmentsUrl = urls.appointments || '';
+    historyUrl = urls.history || '';
+    saveUrl = urls.save || '';
+    receptionUrl = urls.reception || '';
+    photosUrl = urls.photos || '';
+
+    localStorage.setItem(STORAGE_KEY_APPOINTMENTS_URL, appointmentsUrl);
+    localStorage.setItem(STORAGE_KEY_HISTORY_URL, historyUrl);
+    localStorage.setItem(STORAGE_KEY_SAVE_URL, saveUrl);
+    localStorage.setItem(STORAGE_KEY_RECEPTION_URL, receptionUrl);
+    localStorage.setItem(STORAGE_KEY_PHOTOS_URL, photosUrl);
+  }
+
   localStorage.setItem(STORAGE_KEY_URL, supabaseUrl);
   localStorage.setItem(STORAGE_KEY_KEY, supabaseKey);
 
@@ -44,19 +78,30 @@ export const updateSupabaseConfig = (url: string, key: string) => {
 
 export const getSupabaseConfig = () => ({
   url: supabaseUrl,
-  key: supabaseKey
+  key: supabaseKey,
+  appointmentsUrl,
+  historyUrl,
+  saveUrl,
+  receptionUrl,
+  photosUrl
 });
+
+/**
+ * Returns the initialized Supabase client.
+ * Useful for services that need to bypass the Auth wrapper or use RPCs.
+ */
+export const getSupabaseClient = () => supabase;
 
 export const supabaseAuthService = {
   /**
    * Sign in with Email and Password
+   * Role is determined by the database (user_roles table), not by client-side selection.
    */
   signIn: async (email: string, password: string): Promise<{ user: User | null; error: string | null }> => {
-    // 1. Check if configured
     if (!supabase) {
-      return { 
-        user: null, 
-        error: "Supabase not configured. Please open Settings (top right) and check your Supabase URL." 
+      return {
+        user: null,
+        error: "Supabase not configured. Please open Settings (top right) and check your Supabase URL."
       };
     }
 
@@ -67,20 +112,34 @@ export const supabaseAuthService = {
       });
 
       if (error) {
-        // Handle specific error for invalid login to be more user friendly
         if (error.message === "Invalid login credentials") {
-            return { user: null, error: "Incorrect email or password." };
+          return { user: null, error: "Incorrect email or password." };
         }
         return { user: null, error: error.message };
       }
 
       if (data.user) {
-        // Map Supabase User to App User
+        // Fetch role & clinics from database
+        const { data: roleData, error: roleError } = await supabase.rpc('get_user_role');
+
+        if (roleError) {
+          console.error("Role lookup error:", roleError);
+          return { user: null, error: "Failed to determine user role. Contact admin." };
+        }
+
+        if (!roleData || !roleData.found) {
+          // No role assigned in DB — sign out and return error
+          await supabase.auth.signOut();
+          return { user: null, error: "No role assigned to this account. Please contact your administrator." };
+        }
+
         const appUser: User = {
           id: data.user.id,
           email: data.user.email || '',
-          name: data.user.user_metadata?.name || email.split('@')[0], // Fallback to email prefix if no name
-          role: 'doctor'
+          name: data.user.user_metadata?.name || email.split('@')[0],
+          role: roleData.role,
+          clinics: roleData.clinics || [],
+          activeClinicId: roleData.clinics?.[0]?.id || undefined
         };
         return { user: appUser, error: null };
       }
@@ -106,19 +165,19 @@ export const supabaseAuthService = {
    */
   getCurrentUser: async (): Promise<User | null> => {
     if (!supabase) return null;
-    
+
     try {
-        const { data } = await supabase.auth.getUser();
-        if (data.user) {
+      const { data } = await supabase.auth.getUser();
+      if (data.user) {
         return {
-            id: data.user.id,
-            email: data.user.email || '',
-            name: data.user.user_metadata?.name || '',
-            role: 'doctor'
+          id: data.user.id,
+          email: data.user.email || '',
+          name: data.user.user_metadata?.name || '',
+          role: 'doctor'
         };
-        }
+      }
     } catch (e) {
-        // Ignore errors if session is invalid
+      // Ignore errors if session is invalid
     }
     return null;
   },

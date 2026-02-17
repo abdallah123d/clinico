@@ -1,9 +1,21 @@
 
+export interface Clinic {
+  id: string;
+  name: string;
+  address?: string;
+  phone?: string;
+  doctorId: string;
+  activeDays?: string[];
+  location?: string;
+}
+
 export interface User {
   id: string;
   email: string;
   name: string;
-  role: 'doctor' | 'receptionist';
+  role: 'doctor' | 'receptionist' | 'head';
+  clinics?: Clinic[];
+  activeClinicId?: string;
 }
 
 export interface PatientRecord {
@@ -14,8 +26,10 @@ export interface PatientRecord {
   medications: string;
   instructions: string;
   phoneNumber?: string;
+  patientName?: string;
   doctorId: string;
   doctorEmail: string;
+  clinicId?: string;
   status: 'draft' | 'confirmed';
 }
 
@@ -34,6 +48,8 @@ export interface Appointment {
   fullDateTime?: string;
   status: 'pending' | 'completed' | 'cancelled';
   moneyPaid?: string;
+  clinicId?: string;
+  clinicName?: string;
 }
 
 export interface ReceptionistActionPayload {
@@ -42,6 +58,7 @@ export interface ReceptionistActionPayload {
   patientId: string;
   patientName: string;
   doctorId: string;
+  clinicId?: string;
   changes?: {
     status?: string;
     time?: string;

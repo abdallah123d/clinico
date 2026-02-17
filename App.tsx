@@ -1,28 +1,32 @@
-
 import React, { useState, useEffect } from 'react';
-import { User, PatientRecord, WebhookResponse, Appointment } from './types';
+import { User, PatientRecord, WebhookResponse, Appointment, Clinic } from './types';
 import { dbService, transcriptionService } from './services/api';
-import { AudioRecorder } from './components/AudioRecorder'; // Kept for reference but unused in this view
+import { AudioRecorder } from './components/AudioRecorder';
 import { AppointmentSidebar } from './components/AppointmentSidebar';
 import { SettingsModal } from './components/SettingsModal';
-import { LoginScreen } from './components/LoginScreen';
+import { StatsDashboard } from './components/StatsDashboard';
 import { Header } from './components/Header';
 import { PatientSearch } from './components/PatientSearch';
 import { ConsultationForm } from './components/ConsultationForm';
 import { ReceptionistDashboard } from './components/ReceptionistDashboard';
+import { HeadDashboard } from './components/HeadDashboard';
 import { generateTempId, formatPhoneForDisplay, formatPhoneForDB, isValidEgyptPhone } from './utils/helpers';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { LoginScreen } from './components/LoginScreen';
 
 const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(false);
-  
+
   // Settings State
   const [showSettings, setShowSettings] = useState(false);
+  const [showStats, setShowStats] = useState(false);
+  const [activeClinicId, setActiveClinicId] = useState<string | undefined>(undefined);
 
   // Dashboard State
   const [currentDate, setCurrentDate] = useState(new Date());
-  
+  const [selectedDate, setSelectedDate] = useState(new Date());
+
   // Appointments State
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(false);
@@ -43,59 +47,105 @@ const App: React.FC = () => {
     return () => clearInterval(timer);
   }, []);
 
-  // Fetch Appointments on Login
+  const [doctorDisplayName, setDoctorDisplayName] = useState('');
+
+  // Fetch Appointments on Login & Doctor Name
   useEffect(() => {
     if (user) {
+      // Set initial active clinic from user profile
+      if (user.activeClinicId) {
+        setActiveClinicId(user.activeClinicId);
+      } else if (user.clinics && user.clinics.length > 0) {
+        setActiveClinicId(user.clinics[0].id);
+      }
       fetchDailyAppointments();
+      if (user.role === 'doctor') {
+        dbService.getDoctorDisplayName().then(res => {
+          if (res.found && res.name) setDoctorDisplayName(res.name);
+        });
+      }
     }
   }, [user]);
 
-  const fetchDailyAppointments = async (silent = false) => {
+  const fetchDailyAppointments = React.useCallback(async (silent = false) => {
     if (!user) return;
     if (!silent) setLoadingAppointments(true);
     try {
-      const data = await dbService.getDailyAppointments(user.id, user.email, user.role);
+      const dateStr = selectedDate.toISOString().split('T')[0];
+      const data = await dbService.getDailyAppointments(user.id, user.email, user.role, activeClinicId, dateStr);
       setAppointments(data);
     } catch (e) {
       console.error("Failed to fetch appointments", e);
     } finally {
       if (!silent) setLoadingAppointments(false);
     }
-  };
+  }, [user, activeClinicId, selectedDate]);
 
-  const handleLogout = () => {
+  // Re-fetch when clinic changes
+  // Re-fetch when clinic or selectedDate changes
+  useEffect(() => {
+    if (user) {
+      fetchDailyAppointments();
+    }
+  }, [activeClinicId, selectedDate]);
+
+  const handleClinicChange = React.useCallback((clinicId: string | undefined) => {
+    setActiveClinicId(clinicId);
+    resetForm();
+  }, []);
+
+  const resetForm = React.useCallback(() => {
+    setHistory('');
+    setMedications('');
+    setInstructions('');
+    setPhoneNumber('');
+    setPatientName('');
+    setPatientIdInput(generateTempId());
+    setIsDraftFilled(false);
+    setSelectedAppointmentId(undefined);
+  }, []);
+
+  const handleLogout = React.useCallback(() => {
     setUser(null);
     setAppointments([]);
     resetForm();
-  };
+  }, [resetForm]);
 
-  const loadRecordIntoForm = (record: PatientRecord) => {
+  const loadRecordIntoForm = React.useCallback((record: PatientRecord) => {
     setPatientIdInput(record.patientId);
     setHistory(record.history || '');
     setMedications(record.medications || '');
     setInstructions(record.instructions || '');
     setPhoneNumber(formatPhoneForDisplay(record.phoneNumber || ''));
-    setPatientName(''); // Clear name as records don't strictly contain it yet
+    if (record.patientName) {
+      setPatientName(record.patientName);
+    } else {
+      // Keep existing name if not present in record, or clear if strict
+      // For now, let's clear only if we really want to, but better to keep empty if undefined
+      // setPatientName(''); 
+    }
+    // Actually, if we are loading a record, we should probably set the name if we have it from the join
+    setPatientName(record.patientName || '');
     setIsDraftFilled(true);
-    
+
     // Scroll to form
     const formElement = document.getElementById('notes-form');
     if (formElement) formElement.scrollIntoView({ behavior: 'smooth' });
-  };
+  }, []);
 
-  const handleAppointmentSelect = async (apt: Appointment) => {
+  const handleAppointmentSelect = React.useCallback(async (apt: Appointment) => {
     setSelectedAppointmentId(apt.id);
-    
+
     // 1. Auto-fill form with Basic Info
     setPatientIdInput(apt.patientId.toString());
     setPatientName(apt.name);
-    setPhoneNumber(apt.phoneNumber); 
-    
+    setPhoneNumber(apt.phoneNumber);
+
     // 2. Clear current form fields temporarily
-    setHistory(''); 
+    setHistory('');
     setMedications('');
     setInstructions('');
-    
+
     setIsDraftFilled(true);
 
     // Scroll to form immediately
@@ -105,28 +155,28 @@ const App: React.FC = () => {
     // 3. Fetch Previous History (Automated Retrieval)
     try {
       const records = await dbService.getRecordsByPatientId(apt.patientId, user?.id);
-      
+
       if (records.length > 0) {
         // Use the first returned record (assuming latest/most relevant)
         const latestRecord = records[0];
         setHistory(latestRecord.history || '');
         setMedications(latestRecord.medications || '');
         setInstructions(latestRecord.instructions || '');
-        
+
         // Use record phone if appointment didn't have one
         if (!apt.phoneNumber && latestRecord.phoneNumber) {
-             setPhoneNumber(formatPhoneForDisplay(latestRecord.phoneNumber));
+          setPhoneNumber(formatPhoneForDisplay(latestRecord.phoneNumber));
         }
       }
     } catch (e) {
       console.error("Background fetch for patient history failed", e);
     }
-  };
+  }, [user]);
 
   // Navigation Logic
   const handleNextPatient = () => {
     if (appointments.length === 0) return;
-    
+
     const currentIndex = appointments.findIndex(a => a.id === selectedAppointmentId);
     if (currentIndex === -1) {
       // If none selected, select the first one
@@ -139,7 +189,7 @@ const App: React.FC = () => {
 
   const handlePreviousPatient = () => {
     if (appointments.length === 0) return;
-    
+
     const currentIndex = appointments.findIndex(a => a.id === selectedAppointmentId);
     if (currentIndex > 0) {
       // Select previous
@@ -165,8 +215,8 @@ const App: React.FC = () => {
 
     const patientIdInt = parseInt(patientIdInput, 10);
     if (isNaN(patientIdInt)) {
-        alert("Patient ID must be an integer.");
-        return;
+      alert("Patient ID must be an integer.");
+      return;
     }
 
     // Phone Validation
@@ -176,55 +226,73 @@ const App: React.FC = () => {
     }
 
     setLoading(true);
-    const recordData = {
-      patientId: patientIdInt, // Sending as Number (Int)
-      patientName, // Included in payload
+    const recordData: PatientRecord = {
+      id: generateTempId(),
+      patientId: patientIdInput,
+      patientName,
       doctorId: user!.id,
       doctorEmail: user!.email,
       date: new Date().toISOString(),
-      phoneNumber: formatPhoneForDB(phoneNumber), // Format before sending
+      phoneNumber: formatPhoneForDB(phoneNumber),
       history,
       medications,
       instructions,
+      clinicId: activeClinicId,
       status: 'confirmed' as const
     };
 
     try {
-      // 1. Save to internal DB (Mock/Log)
-      await dbService.saveRecord(recordData);
-      
-      // 2. Send JSON data to Save Webhook
-      await transcriptionService.sendConfirmedData(recordData);
+      // 1. Save to Supabase Table (Critical)
+      const dbResult = await dbService.savePatientEncounter(recordData);
+
+      if (!dbResult.success) {
+        alert(`❌ ${dbResult.message}`);
+        // If DB fails, do we stop? Usually yes.
+        return;
+      }
+
+      // Notify user of DB success
+      // alert(`✅ ${dbResult.message}\nNow sending to Webhook...`); 
+      // Or just a toast, but using alert as requested for step-by-step visibility? 
+      // Let's rely on a final report or non-blocking logs if possible, but user asked to "show a message ashow which step was completed"
+
+      // 2. Send JSON data to Save Webhook (Secondary)
+      let webhookSuccess = false;
+      try {
+        await transcriptionService.sendConfirmedData(recordData);
+        webhookSuccess = true;
+      } catch (webhookErr) {
+        console.error("Webhook Failed:", webhookErr);
+        // We continue because DB save was successful
+      }
 
       // 3. Update Local Appointment Status if one was selected
       if (selectedAppointmentId) {
-        setAppointments(prev => prev.map(apt => 
-          apt.id === selectedAppointmentId 
-          ? { ...apt, status: 'completed' } 
-          : apt
+        setAppointments(prev => prev.map(apt =>
+          apt.id === selectedAppointmentId
+            ? { ...apt, status: 'completed' }
+            : apt
         ));
       }
 
-      alert(`Record for Patient ${patientIdInt} confirmed and sent to storage.`);
+      // Final Status Report
+      const statusMsg = `
+      ✅ Database: Saved Successfully
+      ${webhookSuccess ? '✅ Webhook: Sent Successfully' : '⚠️ Webhook: Failed/Offline (Data is safe in DB)'}
+      `;
+
+      alert(statusMsg);
       resetForm();
-    } catch (error) {
+
+    } catch (error: any) {
       console.error(error);
-      alert("Error processing record. Check console for details.");
+      alert(`Error processing record: ${error.message}`);
     } finally {
       setLoading(false);
     }
   };
 
-  const resetForm = () => {
-    setHistory('');
-    setMedications('');
-    setInstructions('');
-    setPhoneNumber('');
-    setPatientName('');
-    setPatientIdInput(generateTempId());
-    setIsDraftFilled(false);
-    setSelectedAppointmentId(undefined);
-  };
+
 
   // Determine Navigation State for Floating Buttons
   const currentIndex = appointments.findIndex(a => a.id === selectedAppointmentId);
@@ -240,18 +308,45 @@ const App: React.FC = () => {
   if (user.role === 'receptionist') {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col relative">
-        {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
-        <Header 
-            user={user} 
-            currentDate={currentDate} 
-            onLogout={handleLogout} 
-            onOpenSettings={() => setShowSettings(true)} 
+        <Header
+          user={user}
+          currentDate={currentDate}
+          onLogout={handleLogout}
+          onOpenSettings={() => setShowSettings(true)}
+          clinics={user.clinics}
+          activeClinicId={activeClinicId}
+          onClinicChange={handleClinicChange}
         />
-        <ReceptionistDashboard 
-            user={user}
-            appointments={appointments}
-            isLoading={loadingAppointments}
-            onRefreshAppointments={() => fetchDailyAppointments(false)}
+        <ReceptionistDashboard
+          user={user}
+          appointments={appointments}
+          isLoading={loadingAppointments}
+          onRefreshAppointments={() => fetchDailyAppointments(true)}
+          clinicId={activeClinicId}
+          selectedDate={selectedDate}
+          onDateChange={setSelectedDate}
+        />
+      </div>
+    );
+  }
+
+  // --- HEAD VIEW ---
+  if (user.role === 'head') {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col relative">
+        <Header
+          user={user}
+          currentDate={currentDate}
+          onLogout={handleLogout}
+          onOpenSettings={() => setShowSettings(false)}
+          clinics={user.clinics}
+          activeClinicId={activeClinicId}
+          onClinicChange={handleClinicChange}
+        />
+        <HeadDashboard
+          user={user}
+          clinics={user.clinics}
+          activeClinicId={activeClinicId}
         />
       </div>
     );
@@ -261,11 +356,12 @@ const App: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col relative">
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
-      
+      {showStats && <StatsDashboard onClose={() => setShowStats(false)} clinicId={activeClinicId} />}
+
       {/* Floating Navigation Buttons (Doctor Only) */}
       {appointments.length > 0 && (
         <>
-          <button 
+          <button
             onClick={handlePreviousPatient}
             disabled={!canGoPrev}
             className={`fixed left-4 top-1/2 -translate-y-1/2 z-40 p-3 rounded-full shadow-xl transition-all border border-slate-200 ${canGoPrev ? 'bg-white text-slate-700 hover:bg-slate-50 hover:text-medical-600 hover:scale-110' : 'bg-slate-100 text-slate-300 cursor-not-allowed opacity-50'}`}
@@ -273,8 +369,8 @@ const App: React.FC = () => {
           >
             <ChevronLeft size={24} />
           </button>
-          
-          <button 
+
+          <button
             onClick={handleNextPatient}
             disabled={!canGoNext}
             className={`fixed right-4 top-1/2 -translate-y-1/2 z-40 p-3 rounded-full shadow-xl transition-all border border-slate-200 ${canGoNext ? 'bg-white text-slate-700 hover:bg-slate-50 hover:text-medical-600 hover:scale-110' : 'bg-slate-100 text-slate-300 cursor-not-allowed opacity-50'}`}
@@ -285,35 +381,41 @@ const App: React.FC = () => {
         </>
       )}
 
-      <Header 
-        user={user} 
-        currentDate={currentDate} 
-        onLogout={handleLogout} 
-        onOpenSettings={() => setShowSettings(true)} 
+      <Header
+        user={user}
+        doctorName={doctorDisplayName}
+        currentDate={currentDate}
+        onLogout={handleLogout}
+        onOpenSettings={() => setShowSettings(true)}
+        onOpenStats={() => setShowStats(true)}
+        clinics={user.clinics}
+        activeClinicId={activeClinicId}
+        onClinicChange={handleClinicChange}
       />
 
       <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
+
         {/* Left Column: Appointments & Patient Lookup */}
         <div className="space-y-6">
-          <AppointmentSidebar 
-            appointments={appointments} 
+          <AppointmentSidebar
+            appointments={appointments}
             isLoading={loadingAppointments}
             onSelectAppointment={handleAppointmentSelect}
             selectedAppointmentId={selectedAppointmentId}
-            onRefresh={() => fetchDailyAppointments(false)}
+            onRefresh={fetchDailyAppointments}
           />
 
-          <PatientSearch 
-            user={user} 
-            onSelectRecord={loadRecordIntoForm} 
+          <PatientSearch
+            user={user}
+            onSelectRecord={loadRecordIntoForm}
+            clinicId={activeClinicId}
           />
         </div>
 
         {/* Center & Right: Template (Spans 2 columns) */}
         <div className="lg:col-span-2 space-y-6">
-          
-          <ConsultationForm 
+
+          <ConsultationForm
             patientId={patientIdInput}
             setPatientId={setPatientIdInput}
             patientName={patientName}
