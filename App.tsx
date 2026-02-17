@@ -53,32 +53,23 @@ const App: React.FC = () => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
-    // Listen for auth state changes (fires on page load if session exists)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session?.user && !user) {
-          try {
-            const { data: roleData, error } = await supabase.rpc('get_user_role');
-            if (error || !roleData?.found) return;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!data?.session?.user) return;
 
-            setUser({
-              id: session.user.id,
-              email: session.user.email || '',
-              name: session.user.user_metadata?.name || session.user.email?.split('@')[0] || '',
-              role: roleData.role,
-              clinics: roleData.clinics || [],
-              activeClinicId: roleData.clinics?.[0]?.id || undefined
-            });
-          } catch (e) {
-            console.error('Session restore failed:', e);
-          }
-        } else if (event === 'SIGNED_OUT') {
-          setUser(null);
-        }
-      }
-    );
+      const sessionUser = data.session.user;
+      supabase.rpc('get_user_role').then(({ data: roleData, error: roleError }) => {
+        if (roleError || !roleData?.found) return;
 
-    return () => subscription.unsubscribe();
+        setUser({
+          id: sessionUser.id,
+          email: sessionUser.email || '',
+          name: sessionUser.user_metadata?.name || sessionUser.email?.split('@')[0] || '',
+          role: roleData.role,
+          clinics: roleData.clinics || [],
+          activeClinicId: roleData.clinics?.[0]?.id || undefined
+        });
+      });
+    });
   }, []);
 
   const [doctorDisplayName, setDoctorDisplayName] = useState('');

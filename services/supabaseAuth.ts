@@ -152,6 +152,49 @@ export const supabaseAuthService = {
   },
 
   /**
+   * Sign Up with Email and Password
+   * Creates the auth account. Role must be assigned separately by an admin/doctor.
+   */
+  signUp: async (email: string, password: string, name?: string): Promise<{ success: boolean; error: string | null }> => {
+    if (!supabase) {
+      return { success: false, error: "Supabase not configured." };
+    }
+
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { name: name || email.split('@')[0] }
+        }
+      });
+
+      if (error) {
+        if (error.message.includes('already registered')) {
+          return { success: false, error: 'This email is already registered.' };
+        }
+        return { success: false, error: error.message };
+      }
+
+      // Supabase v2: if email confirmation is ON and email already exists,
+      // it returns a user with empty identities array (no error thrown)
+      if (data.user && data.user.identities && data.user.identities.length === 0) {
+        return { success: false, error: 'This email is already registered. Please sign in instead.' };
+      }
+
+      if (data.user) {
+        // Sign out immediately — user can't access until a role is assigned
+        await supabase.auth.signOut();
+        return { success: true, error: null };
+      }
+
+      return { success: false, error: 'Signup failed. Please try again.' };
+    } catch (err) {
+      return { success: false, error: 'Unexpected error during sign up.' };
+    }
+  },
+
+  /**
    * Sign Out
    */
   signOut: async (): Promise<void> => {
