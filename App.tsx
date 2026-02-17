@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { User, PatientRecord, WebhookResponse, Appointment, Clinic } from './types';
 import { dbService, transcriptionService } from './services/api';
+import { getSupabaseClient } from './services/supabaseAuth';
 import { AudioRecorder } from './components/AudioRecorder';
 import { AppointmentSidebar } from './components/AppointmentSidebar';
 import { SettingsModal } from './components/SettingsModal';
@@ -45,6 +46,39 @@ const App: React.FC = () => {
     // Clock
     const timer = setInterval(() => setCurrentDate(new Date()), 60000);
     return () => clearInterval(timer);
+  }, []);
+
+  // Restore session on page load / refresh
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    // Listen for auth state changes (fires on page load if session exists)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session?.user && !user) {
+          try {
+            const { data: roleData, error } = await supabase.rpc('get_user_role');
+            if (error || !roleData?.found) return;
+
+            setUser({
+              id: session.user.id,
+              email: session.user.email || '',
+              name: session.user.user_metadata?.name || session.user.email?.split('@')[0] || '',
+              role: roleData.role,
+              clinics: roleData.clinics || [],
+              activeClinicId: roleData.clinics?.[0]?.id || undefined
+            });
+          } catch (e) {
+            console.error('Session restore failed:', e);
+          }
+        } else if (event === 'SIGNED_OUT') {
+          setUser(null);
+        }
+      }
+    );
+
+    return () => subscription.unsubscribe();
   }, []);
 
   const [doctorDisplayName, setDoctorDisplayName] = useState('');
