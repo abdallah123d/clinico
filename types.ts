@@ -30,7 +30,7 @@ export interface PatientRecord {
   doctorId: string;
   doctorEmail: string;
   clinicId?: string;
-  status: 'draft' | 'confirmed';
+  status: 'draft' | 'confirmed' | 'offline-pending' | 'synced';
 }
 
 export interface WebhookResponse {

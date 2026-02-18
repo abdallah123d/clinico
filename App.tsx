@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { User, PatientRecord, WebhookResponse, Appointment, Clinic } from './types';
 import { dbService, transcriptionService } from './services/api';
+import { offlineService } from './services/offlineService';
 import { getSupabaseClient } from './services/supabaseAuth';
 import { AudioRecorder } from './components/AudioRecorder';
 import { AppointmentSidebar } from './components/AppointmentSidebar';
@@ -91,6 +92,61 @@ const App: React.FC = () => {
       }
     }
   }, [user]);
+
+  // Offline Sync Management
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [offlinePendingCount, setOfflinePendingCount] = useState(0);
+
+  useEffect(() => {
+    // Initial count
+    setOfflinePendingCount(offlineService.getQueueCount());
+
+    const handleOnline = () => {
+      setIsOnline(true);
+      // Auto-sync when back online
+      syncOfflineData();
+    };
+
+    const handleOffline = () => setIsOnline(false);
+
+    // Custom event to update count from other components
+    const handleQueueUpdate = () => setOfflinePendingCount(offlineService.getQueueCount());
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('offline-queue-updated', handleQueueUpdate);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('offline-queue-updated', handleQueueUpdate);
+    };
+  }, []);
+
+  const syncOfflineData = async () => {
+    const queue = offlineService.getQueue();
+    if (queue.length === 0) return;
+
+    let syncedCount = 0;
+    // Iterate and sync
+    for (const record of queue) {
+      try {
+        const result = await dbService.savePatientEncounter(record);
+        if (result.success) {
+          offlineService.removeFromQueue(record);
+          syncedCount++;
+        }
+      } catch (err) {
+        console.error('Sync failed for record:', record.patientId);
+      }
+    }
+
+    // Update count
+    setOfflinePendingCount(offlineService.getQueueCount());
+    if (syncedCount > 0) {
+      alert(`Synced ${syncedCount} offline records successfully!`);
+    }
+  };
 
   const fetchDailyAppointments = React.useCallback(async (silent = false) => {
     if (!user) return;
@@ -271,24 +327,22 @@ const App: React.FC = () => {
       const dbResult = await dbService.savePatientEncounter(recordData);
 
       if (!dbResult.success) {
-        alert(`❌ ${dbResult.message}`);
-        // If DB fails, do we stop? Usually yes.
-        return;
+        throw new Error(dbResult.message);
       }
 
       // Notify user of DB success
       // alert(`✅ ${dbResult.message}\nNow sending to Webhook...`); 
-      // Or just a toast, but using alert as requested for step-by-step visibility? 
-      // Let's rely on a final report or non-blocking logs if possible, but user asked to "show a message ashow which step was completed"
 
       // 2. Send JSON data to Save Webhook (Secondary)
       let webhookSuccess = false;
-      try {
-        await transcriptionService.sendConfirmedData(recordData);
-        webhookSuccess = true;
-      } catch (webhookErr) {
-        console.error("Webhook Failed:", webhookErr);
-        // We continue because DB save was successful
+      if (isOnline) {
+        try {
+          await transcriptionService.sendConfirmedData(recordData);
+          webhookSuccess = true;
+        } catch (webhookErr) {
+          console.error("Webhook Failed:", webhookErr);
+          // We continue because DB save was successful
+        }
       }
 
       // 3. Update Local Appointment Status if one was selected
@@ -303,14 +357,33 @@ const App: React.FC = () => {
       // Final Status Report
       const statusMsg = `
       ✅ Database: Saved Successfully
-      ${webhookSuccess ? '✅ Webhook: Sent Successfully' : '⚠️ Webhook: Failed/Offline (Data is safe in DB)'}
+      ${webhookSuccess ? '✅ Webhook: Sent Successfully' : (isOnline ? '⚠️ Webhook: Failed (Data is safe in DB)' : '⚠️ Webhook: Skipped (Offline)')}
       `;
 
       alert(statusMsg);
       resetForm();
 
     } catch (error: any) {
-      console.error(error);
+      console.error("Save Error:", error);
+
+      // Offline / Network Error Handling
+      // Check navigator.onLine or error message implies network failure
+      if (!navigator.onLine || error.message?.toLowerCase().includes('fetch') || error.message?.toLowerCase().includes('network') || error.message?.toLowerCase().includes('failed to fetch')) {
+        offlineService.saveToQueue({ ...recordData, status: 'offline-pending' });
+
+        // Dispatch event to update header count immediately
+        window.dispatchEvent(new Event('offline-queue-updated'));
+
+        alert("⚠️ You are OFFLINE. Record saved to local queue. It will sync automatically when connection is restored.");
+        resetForm();
+
+        // If appointment selected, mark as completed locally too?
+        if (selectedAppointmentId) {
+          setAppointments(prev => prev.map(apt => apt.id === selectedAppointmentId ? { ...apt, status: 'completed' } : apt));
+        }
+        return;
+      }
+
       alert(`Error processing record: ${error.message}`);
     } finally {
       setLoading(false);
@@ -341,6 +414,9 @@ const App: React.FC = () => {
           clinics={user.clinics}
           activeClinicId={activeClinicId}
           onClinicChange={handleClinicChange}
+          offlinePendingCount={offlinePendingCount}
+          isOnline={isOnline}
+          onManualSync={syncOfflineData}
         />
         <ReceptionistDashboard
           user={user}
@@ -367,6 +443,9 @@ const App: React.FC = () => {
           clinics={user.clinics}
           activeClinicId={activeClinicId}
           onClinicChange={handleClinicChange}
+          offlinePendingCount={offlinePendingCount}
+          isOnline={isOnline}
+          onManualSync={syncOfflineData}
         />
         <HeadDashboard
           user={user}
@@ -416,6 +495,9 @@ const App: React.FC = () => {
         clinics={user.clinics}
         activeClinicId={activeClinicId}
         onClinicChange={handleClinicChange}
+        offlinePendingCount={offlinePendingCount}
+        isOnline={isOnline}
+        onManualSync={syncOfflineData}
       />
 
       <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full grid grid-cols-1 lg:grid-cols-3 gap-8">

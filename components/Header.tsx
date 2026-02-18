@@ -1,22 +1,27 @@
 import React from 'react';
 import { User, Clinic } from '../types';
-import { Stethoscope, Calendar, Settings, LogOut, TrendingUp, Building2, ChevronDown } from 'lucide-react';
+import { Stethoscope, Calendar, Settings, LogOut, TrendingUp, Building2, ChevronDown, RefreshCw } from 'lucide-react';
 
 interface HeaderProps {
   user: User;
   doctorName?: string;
-  currentDate: Date;
+  currentDate?: Date;
   onLogout: () => void;
   onOpenSettings: () => void;
   onOpenStats?: () => void;
   clinics?: Clinic[];
   activeClinicId?: string;
   onClinicChange?: (clinicId: string | undefined) => void;
+  // Offline Props
+  isOnline?: boolean;
+  offlinePendingCount?: number;
+  onManualSync?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   user, doctorName, currentDate, onLogout, onOpenSettings, onOpenStats,
-  clinics, activeClinicId, onClinicChange
+  clinics, activeClinicId, onClinicChange,
+  isOnline = true, offlinePendingCount = 0, onManualSync
 }) => {
   const activeClinic = clinics?.find(c => c.id === activeClinicId);
   const isDoctor = user.role === 'doctor';
@@ -49,64 +54,91 @@ export const Header: React.FC<HeaderProps> = ({
       <span className="text-sm font-semibold text-slate-800">{doctorName || user.name}</span>
       <div className="flex items-center gap-1 text-xs text-slate-500">
         <Calendar size={12} />
-        <span>{currentDate.toLocaleDateString()}</span>
+        <span>{currentDate?.toLocaleDateString()}</span>
       </div>
     </div>
   );
 
   return (
-    <header className="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="h-16 flex items-center justify-between">
+    <header className="bg-white shadow-sm border-b border-slate-200 sticky top-0 z-30">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
+
+        {/* Left Side: Logo & Clinic Selector */}
+        <div className="flex items-center gap-6">
           <div className="flex items-center gap-2">
-            <div className="bg-medical-600 p-2 rounded-lg text-white">
+            <div className="w-8 h-8 rounded-lg bg-medical-50 text-medical-600 flex items-center justify-center">
               <Stethoscope size={20} />
             </div>
-            <span className="font-bold text-xl text-slate-800">MediScribe AI</span>
+            <h1 className="text-xl font-bold text-slate-800 tracking-tight">MediScribe<span className="text-medical-600">AI</span></h1>
           </div>
 
-          <div className="flex items-center gap-6">
-            {/* Desktop Switcher & Info */}
-            <div className="hidden md:flex items-center gap-6">
-              {clinicSelector}
-              {doctorInfo}
-            </div>
+          <div className="h-6 w-px bg-slate-200 hidden md:block"></div>
 
-            {/* Action Buttons (Always Visible) */}
-            <div className="flex items-center gap-2 border-l border-slate-200 pl-4 ml-2">
-              {onOpenStats && (
-                <button
-                  onClick={onOpenStats}
-                  className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-full transition-colors"
-                  title="Financial Report"
-                >
-                  <TrendingUp size={20} />
-                </button>
-              )}
-              {user.role === 'doctor' && (
-                <button
-                  onClick={onOpenSettings}
-                  className="p-2 text-slate-500 hover:bg-slate-100 rounded-full transition-colors"
-                  title="Settings"
-                >
-                  <Settings size={20} />
-                </button>
-              )}
-              <button
-                onClick={onLogout}
-                className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-full transition-colors"
-                title="Logout"
-              >
-                <LogOut size={20} />
-              </button>
-            </div>
+          {/* Clinic Selector */}
+          <div className="hidden md:block">
+            {/* ... logic for clinic selector ... */}
+            {clinics && clinics.length > 0 ? (
+              <div className="flex items-center gap-2">
+                <Building2 size={16} className="text-slate-400" />
+                <div className="relative">
+                  <select
+                    value={activeClinicId || 'all'}
+                    onChange={(e) => onClinicChange?.(e.target.value === 'all' ? undefined : e.target.value)}
+                    className="appearance-none bg-slate-50 border border-slate-200 rounded-lg pl-3 pr-8 py-1.5 text-sm font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-medical-500 outline-none w-full md:w-auto"
+                  >
+                    <option value="all">All Clinics</option>
+                    {clinics?.map(c => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                  <ChevronDown size={14} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
 
-        {/* Mobile Switcher & Info (Bottom Row) */}
-        <div className="md:hidden pb-3 flex items-center justify-between border-t border-slate-100 pt-3">
-          {clinicSelector || <div />}
-          {doctorInfo}
+        {/* Center: Offline Indicator */}
+        <div className="hidden md:flex flex-1 justify-center">
+          {!isOnline && (
+            <div className="px-3 py-1 bg-red-100 text-red-700 rounded-full text-xs font-semibold flex items-center gap-2 animate-pulse">
+              <div className="w-2 h-2 rounded-full bg-red-600"></div>
+              You are offline
+            </div>
+          )}
+          {isOnline && offlinePendingCount > 0 && (
+            <button
+              onClick={onManualSync}
+              className="px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-semibold flex items-center gap-2 hover:bg-amber-200 transition-colors"
+            >
+              <RefreshCw size={12} />
+              Sync {offlinePendingCount} pending items
+            </button>
+          )}
+        </div>
+
+        {/* Right Side: Actions & Profile */}
+        <div className="flex items-center gap-4">
+          {/* ... existing right side code ... */}
+          {onOpenStats && (
+            <button onClick={onOpenStats} className="p-2 text-slate-500 hover:text-medical-600 hover:bg-medical-50 rounded-lg transition-colors" title="Stats">
+              <TrendingUp size={20} />
+            </button>
+          )}
+
+          <div className="flex items-center gap-3">
+            <div className="text-right hidden sm:block">
+              <div className="text-sm font-semibold text-slate-800">{doctorName || user.name}</div>
+              <div className="text-xs text-slate-500 capitalize">{user.role}</div>
+            </div>
+
+            <button onClick={onOpenSettings} className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">
+              <Settings size={20} />
+            </button>
+            <button onClick={onLogout} className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Log Out">
+              <LogOut size={20} />
+            </button>
+          </div>
         </div>
       </div>
     </header>
