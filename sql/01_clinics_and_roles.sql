@@ -153,7 +153,7 @@ BEGIN
         'address', c.address,
         'phone', c.phone,
         'location', c.location,
-        'active_days', c.active_days
+        'activeDays', c.active_days
       )
     ), '[]'::jsonb)
     INTO v_clinics

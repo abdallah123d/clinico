@@ -91,11 +91,11 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
     const selectedClinic = clinics?.find(c => c.id === selectedClinicId);
 
     return (
-        <div className="flex-1 overflow-auto p-4 md:p-6 max-w-7xl mx-auto w-full">
+        <div className="flex-1 overflow-auto p-4 md:p-6 max-w-7xl mx-auto w-full text-slate-100">
             {/* Title */}
             <div className="mb-6">
-                <h1 className="text-2xl font-bold text-slate-800">Head Dashboard</h1>
-                <p className="text-sm text-slate-500 mt-1">
+                <h1 className="text-2xl font-bold text-white">Head Dashboard</h1>
+                <p className="text-sm text-slate-400 mt-1">
                     Overseeing {clinics?.length || 0} clinic{(clinics?.length || 0) !== 1 ? 's' : ''}
                 </p>
             </div>
@@ -108,7 +108,7 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
                         <select
                             value={selectedClinicId}
                             onChange={(e) => setSelectedClinicId(e.target.value)}
-                            className="appearance-none bg-white border border-slate-200 rounded-lg pl-3 pr-8 py-2 text-sm font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-indigo-500 outline-none shadow-sm"
+                            className="appearance-none bg-slate-800 border border-slate-700 rounded-lg pl-3 pr-8 py-2 text-sm font-medium text-white cursor-pointer focus:ring-2 focus:ring-indigo-500 outline-none shadow-sm"
                         >
                             {clinics.map(c => (
                                 <option key={c.id} value={c.id}>{c.name}</option>
@@ -182,15 +182,15 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
                     </div>
 
                     {/* Search Section */}
-                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 md:p-6">
-                        <h2 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
-                            <Search size={20} className="text-indigo-500" />
+                    <div className="bg-slate-800 rounded-xl shadow-sm border border-slate-700 p-4 md:p-6">
+                        <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                            <Search size={20} className="text-indigo-400" />
                             Patient Search
                         </h2>
 
                         <div className="flex flex-col sm:flex-row gap-3 mb-4">
                             {/* Search Type Selector */}
-                            <div className="flex rounded-lg border border-slate-200 overflow-hidden">
+                            <div className="flex rounded-lg border border-slate-700 overflow-hidden">
                                 {[
                                     { key: 'patient_id', label: 'Patient ID', icon: <Hash size={14} /> },
                                     { key: 'phone', label: 'Phone', icon: <Phone size={14} /> },
@@ -201,7 +201,7 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
                                         onClick={() => { setSearchType(opt.key as any); setSearchValue(''); }}
                                         className={`flex items-center gap-1 px-3 py-2 text-xs font-medium transition-colors ${searchType === opt.key
                                             ? 'bg-indigo-600 text-white'
-                                            : 'bg-white text-slate-600 hover:bg-slate-50'
+                                            : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                                             }`}
                                     >
                                         {opt.icon} {opt.label}
@@ -221,12 +221,12 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
                                             searchType === 'phone' ? 'Enter phone number...' :
                                                 'Select date...'
                                     }
-                                    className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                                    className="flex-1 px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-sm text-white focus:ring-2 focus:ring-indigo-500 outline-none placeholder-slate-400"
                                 />
                                 <button
                                     onClick={handleSearch}
                                     disabled={searching || !searchValue.trim()}
-                                    className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
+                                    className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
                                 >
                                     {searching ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
                                     Search
@@ -237,30 +237,30 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
                         {/* Search Results */}
                         {searchResults.length > 0 ? (
                             <div className="space-y-2 mt-4">
-                                <p className="text-xs text-slate-500 mb-2">{searchResults.length} result(s) found</p>
+                                <p className="text-xs text-slate-400 mb-2">{searchResults.length} result(s) found</p>
                                 {searchResults.map((record: any, idx: number) => (
-                                    <div key={record.id || idx} className="border border-slate-100 rounded-lg overflow-hidden">
+                                    <div key={record.id || idx} className="border border-slate-700 rounded-lg overflow-hidden">
                                         {/* Collapsed Row */}
                                         <button
                                             onClick={() => setExpandedRecord(expandedRecord === idx ? null : idx)}
-                                            className="w-full flex items-center justify-between p-3 hover:bg-slate-50 transition-colors text-left"
+                                            className="w-full flex items-center justify-between p-3 hover:bg-slate-700/50 transition-colors text-left bg-slate-800"
                                         >
                                             <div className="flex items-center gap-3">
-                                                <span className="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
+                                                <span className="text-xs font-mono bg-slate-700 text-slate-300 px-2 py-0.5 rounded">
                                                     #{record.patientId}
                                                 </span>
-                                                <span className="text-sm font-medium text-slate-800">{record.patientName || 'Unknown'}</span>
+                                                <span className="text-sm font-medium text-white">{record.patientName || 'Unknown'}</span>
                                                 {record.phoneNumber && (
-                                                    <span className="text-xs text-slate-400">
+                                                    <span className="text-xs text-slate-500">
                                                         {record.phoneNumber.replace('@c.us', '')}
                                                     </span>
                                                 )}
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 <span className="text-xs text-slate-400">{record.date}</span>
-                                                <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${record.status === 'confirmed' ? 'bg-green-100 text-green-700' :
-                                                    record.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
-                                                        'bg-slate-100 text-slate-600'
+                                                <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${record.status === 'confirmed' ? 'bg-green-900/30 text-green-400' :
+                                                    record.status === 'pending' ? 'bg-yellow-900/30 text-yellow-400' :
+                                                        'bg-slate-700 text-slate-400'
                                                     }`}>
                                                     {record.status || 'N/A'}
                                                 </span>
@@ -269,23 +269,23 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
 
                                         {/* Expanded Details */}
                                         {expandedRecord === idx && (
-                                            <div className="border-t border-slate-100 p-4 bg-slate-50 space-y-3">
+                                            <div className="border-t border-slate-700 p-4 bg-slate-700/30 space-y-3">
                                                 {record.history && (
                                                     <div>
                                                         <p className="text-[10px] font-bold text-slate-500 uppercase mb-1">History</p>
-                                                        <p className="text-sm text-slate-700 whitespace-pre-wrap">{record.history}</p>
+                                                        <p className="text-sm text-slate-300 whitespace-pre-wrap">{record.history}</p>
                                                     </div>
                                                 )}
                                                 {record.medications && (
                                                     <div>
                                                         <p className="text-[10px] font-bold text-slate-500 uppercase mb-1">Medications</p>
-                                                        <p className="text-sm text-slate-700 whitespace-pre-wrap">{record.medications}</p>
+                                                        <p className="text-sm text-slate-300 whitespace-pre-wrap">{record.medications}</p>
                                                     </div>
                                                 )}
                                                 {record.instructions && (
                                                     <div>
                                                         <p className="text-[10px] font-bold text-slate-500 uppercase mb-1">Instructions</p>
-                                                        <p className="text-sm text-slate-700 whitespace-pre-wrap">{record.instructions}</p>
+                                                        <p className="text-sm text-slate-300 whitespace-pre-wrap">{record.instructions}</p>
                                                     </div>
                                                 )}
                                             </div>
@@ -294,7 +294,7 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
                                 ))}
                             </div>
                         ) : searching ? (
-                            <div className="text-center py-8 text-slate-400">
+                            <div className="text-center py-8 text-slate-500">
                                 <Loader2 size={24} className="animate-spin mx-auto mb-2" />
                                 <p className="text-sm">Searching...</p>
                             </div>
@@ -316,24 +316,24 @@ interface StatCardProps {
 }
 
 const colorMap: Record<string, { bg: string; text: string; icon: string }> = {
-    emerald: { bg: 'bg-emerald-50', text: 'text-emerald-700', icon: 'text-emerald-500' },
-    blue: { bg: 'bg-blue-50', text: 'text-blue-700', icon: 'text-blue-500' },
-    purple: { bg: 'bg-purple-50', text: 'text-purple-700', icon: 'text-purple-500' },
-    amber: { bg: 'bg-amber-50', text: 'text-amber-700', icon: 'text-amber-500' },
-    sky: { bg: 'bg-sky-50', text: 'text-sky-700', icon: 'text-sky-500' },
-    rose: { bg: 'bg-rose-50', text: 'text-rose-700', icon: 'text-rose-500' },
+    emerald: { bg: 'bg-emerald-900/30', text: 'text-emerald-400', icon: 'text-emerald-400' },
+    blue: { bg: 'bg-blue-900/30', text: 'text-blue-400', icon: 'text-blue-400' },
+    purple: { bg: 'bg-purple-900/30', text: 'text-purple-400', icon: 'text-purple-400' },
+    amber: { bg: 'bg-amber-900/30', text: 'text-amber-400', icon: 'text-amber-400' },
+    sky: { bg: 'bg-sky-900/30', text: 'text-sky-400', icon: 'text-sky-400' },
+    rose: { bg: 'bg-rose-900/30', text: 'text-rose-400', icon: 'text-rose-400' },
 };
 
 const StatCard: React.FC<StatCardProps> = ({ icon, label, value, color, loading }) => {
     const c = colorMap[color];
     return (
-        <div className={`${c.bg} rounded-xl p-4 border border-slate-100`}>
+        <div className={`${c.bg} rounded-xl p-4 border border-slate-700/50`}>
             <div className="flex items-center gap-2 mb-2">
                 <span className={c.icon}>{icon}</span>
-                <span className="text-xs font-medium text-slate-500">{label}</span>
+                <span className="text-xs font-medium text-slate-400">{label}</span>
             </div>
             {loading ? (
-                <Loader2 size={20} className="animate-spin text-slate-400" />
+                <Loader2 size={20} className="animate-spin text-slate-500" />
             ) : (
                 <p className={`text-2xl font-bold ${c.text}`}>{value}</p>
             )}

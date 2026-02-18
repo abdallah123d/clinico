@@ -15,6 +15,7 @@ import { HeadDashboard } from './components/HeadDashboard';
 import { generateTempId, formatPhoneForDisplay, formatPhoneForDB, isValidEgyptPhone } from './utils/helpers';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { LoginScreen } from './components/LoginScreen';
+import { DoctorClinicPanel } from './components/DoctorClinicPanel';
 
 const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
@@ -78,8 +79,11 @@ const App: React.FC = () => {
   // Fetch Appointments on Login & Doctor Name
   useEffect(() => {
     if (user) {
-      // Set initial active clinic from user profile
-      if (user.activeClinicId) {
+      // Set initial active clinic from user profile or localStorage
+      const savedClinicId = localStorage.getItem('mediScribe_activeClinicId');
+      if (savedClinicId && user.clinics?.find(c => c.id === savedClinicId)) {
+        setActiveClinicId(savedClinicId);
+      } else if (user.activeClinicId) {
         setActiveClinicId(user.activeClinicId);
       } else if (user.clinics && user.clinics.length > 0) {
         setActiveClinicId(user.clinics[0].id);
@@ -172,6 +176,7 @@ const App: React.FC = () => {
 
   const handleClinicChange = React.useCallback((clinicId: string | undefined) => {
     setActiveClinicId(clinicId);
+    if (clinicId) localStorage.setItem('mediScribe_activeClinicId', clinicId);
     resetForm();
   }, []);
 
@@ -434,7 +439,7 @@ const App: React.FC = () => {
   // --- HEAD VIEW ---
   if (user.role === 'head') {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col relative">
+      <div className="min-h-screen bg-slate-900 flex flex-col relative">
         <Header
           user={user}
           currentDate={currentDate}
@@ -499,6 +504,8 @@ const App: React.FC = () => {
         isOnline={isOnline}
         onManualSync={syncOfflineData}
       />
+
+      <DoctorClinicPanel user={user} activeClinicId={activeClinicId} onClinicChange={handleClinicChange} />
 
       <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full grid grid-cols-1 lg:grid-cols-3 gap-8">
 
