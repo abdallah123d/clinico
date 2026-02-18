@@ -1,6 +1,6 @@
 import React from 'react';
 import { User } from '../types';
-import { MapPin, Calendar, Building } from 'lucide-react';
+import { MapPin, Calendar, Building, ChevronDown } from 'lucide-react';
 
 interface DoctorClinicPanelProps {
     user: User;
@@ -21,101 +21,73 @@ export const DoctorClinicPanel: React.FC<DoctorClinicPanelProps> = ({ user, acti
         onClinicChange(e.target.value);
     };
 
-    const styles = {
-        container: {
-            display: 'flex',
-            flexDirection: 'row' as const,
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '12px 24px',
-            backgroundColor: '#ffffff',
-            borderBottom: '1px solid #e2e8f0',
-            boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
-            marginTop: '-1px',
-            position: 'relative' as const,
-            zIndex: 10,
-        },
-        section: {
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            color: '#475569',
-            fontSize: '0.9rem',
-        },
-        activeItem: {
-            color: '#0f172a',
-            fontWeight: 600,
-        },
-        select: {
-            padding: '6px 12px',
-            borderRadius: '6px',
-            border: '1px solid #cbd5e1',
-            fontSize: '0.9rem',
-            backgroundColor: 'white',
-            cursor: 'pointer',
-            outline: 'none',
-            minWidth: '200px',
-        },
-        icon: {
-            width: '18px',
-            height: '18px',
-            color: '#64748b',
-        },
-        tag: {
-            backgroundColor: '#f1f5f9',
-            padding: '2px 8px',
-            borderRadius: '4px',
-            fontSize: '0.8rem',
-            color: '#475569',
-            marginLeft: '4px',
-        }
+    // Helper to get active days safely
+    const getActiveDays = () => {
+        const days = activeClinic.activeDays || (activeClinic as any).active_days;
+        return days || [];
     };
 
+    const activeDays = getActiveDays();
+
     return (
-        <div style={styles.container}>
-            {/* Clinic Selector / Display */}
-            <div style={styles.section}>
-                <Building style={styles.icon} />
-                {user.clinics.length > 1 ? (
-                    <select
-                        value={activeClinic.id}
-                        onChange={handleClinicSwitch}
-                        style={styles.select}
-                    >
-                        {user.clinics.map(clinic => (
-                            <option key={clinic.id} value={clinic.id}>
-                                {clinic.name}
-                            </option>
-                        ))}
-                    </select>
-                ) : (
-                    <span style={styles.activeItem}>{activeClinic.name}</span>
-                )}
-            </div>
+        <div className="bg-white border-b border-slate-200 shadow-sm relative z-10 -mt-px px-4 py-3 md:px-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-6">
 
-            {/* Location Display */}
-            <div style={styles.section}>
-                <MapPin style={styles.icon} />
-                <span>{activeClinic.location || activeClinic.address || 'No location set'}</span>
-            </div>
+                {/* Clinic Selector */}
+                <div className="flex items-center gap-2 text-slate-600 min-w-0">
+                    <Building size={18} className="text-slate-400 shrink-0" />
+                    {user.clinics.length > 1 ? (
+                        <div className="relative flex-1 md:flex-none">
+                            <select
+                                value={activeClinic.id}
+                                onChange={handleClinicSwitch}
+                                className="w-full md:w-auto appearance-none bg-white border border-slate-300 text-slate-700 text-sm rounded-md py-1.5 pl-3 pr-8 focus:outline-none focus:ring-2 focus:ring-medical-500 focus:border-medical-500 transition-shadow cursor-pointer"
+                            >
+                                {user.clinics.map(clinic => (
+                                    <option key={clinic.id} value={clinic.id}>
+                                        {clinic.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-500">
+                                <ChevronDown size={14} />
+                            </div>
+                        </div>
+                    ) : (
+                        <span className="font-semibold text-slate-800 truncate">{activeClinic.name}</span>
+                    )}
+                </div>
 
-            {/* Active Days Display */}
-            <div style={styles.section}>
-                <Calendar style={styles.icon} />
-                <span>
-                    Active Days:
-                    {(() => {
-                        // Handle camelCase (frontend type) or snake_case (raw DB result)
-                        const days = activeClinic.activeDays || (activeClinic as any).active_days;
+                {/* Info Group (Location + Date) */}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-600">
 
-                        if (days && days.length > 0) {
-                            return days.map((day: string) => (
-                                <span key={day} style={styles.tag}>{day.slice(0, 3)}</span>
-                            ));
-                        }
-                        return <span style={{ marginLeft: '4px', fontStyle: 'italic', color: '#94a3b8' }}>None set</span>;
-                    })()}
-                </span>
+                    {/* Location */}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                        <MapPin size={16} className="text-slate-400" />
+                        <span className="truncate max-w-[200px]">{activeClinic.location || activeClinic.address || 'No location'}</span>
+                    </div>
+
+                    {/* Divider for desktop */}
+                    <div className="hidden md:block w-px h-4 bg-slate-300"></div>
+
+                    {/* Active Days */}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                        <Calendar size={16} className="text-slate-400" />
+                        <span className="mr-1">Active Days:</span>
+                        <div className="flex flex-wrap gap-1">
+                            {activeDays.length > 0 ? (
+                                activeDays.map((day: string) => (
+                                    <span key={day} className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600">
+                                        {day.slice(0, 3)}
+                                    </span>
+                                ))
+                            ) : (
+                                <span className="italic text-slate-400">None set</span>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
             </div>
         </div>
     );
