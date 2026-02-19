@@ -92,6 +92,7 @@ CREATE POLICY "Doctors can view own flags"
 
 -- 5. RPC: Get Doctor Tier
 DROP FUNCTION IF EXISTS get_doctor_tier();
+DROP FUNCTION IF EXISTS get_doctor_tier(uuid);
 CREATE OR REPLACE FUNCTION get_doctor_tier(p_doctor_id uuid DEFAULT auth.uid())
 RETURNS jsonb
 LANGUAGE plpgsql
