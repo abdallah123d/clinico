@@ -1,6 +1,6 @@
 -- 16_admin_fixes.sql
 
--- 1. List Subscriptions RPC (Fixes missing data in Admin Panel)
+-- 1. List Subscriptions RPC
 DROP FUNCTION IF EXISTS list_subscriptions();
 
 CREATE OR REPLACE FUNCTION list_subscriptions()
@@ -29,7 +29,7 @@ BEGIN
 END;
 $$;
 
--- 2. Admin Assign Role RPC (Syncs user_roles and auth.users metadata)
+-- 2. Admin Assign Role RPC
 CREATE OR REPLACE FUNCTION admin_assign_role(p_user_id uuid, p_role text)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -49,5 +49,29 @@ BEGIN
   WHERE id = p_user_id;
 
   RETURN jsonb_build_object('success', true);
+END;
+$$;
+
+-- 3. Admin List Users RPC (Source of Truth for Roles)
+CREATE OR REPLACE FUNCTION admin_list_users()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+  RETURN (
+    SELECT coalesce(jsonb_agg(
+      jsonb_build_object(
+        'id', u.id,
+        'email', u.email,
+        'role', COALESCE(ur.role, 'unassigned'),
+        'created_at', u.created_at,
+        'last_sign_in_at', u.last_sign_in_at,
+        'user_metadata', u.raw_user_meta_data
+      ) ORDER BY u.created_at DESC
+    ), '[]'::jsonb)
+    FROM auth.users u
+    LEFT JOIN user_roles ur ON ur.user_id = u.id
+  );
 END;
 $$;

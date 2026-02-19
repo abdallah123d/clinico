@@ -37,7 +37,7 @@ export interface ClinicLimitResult {
 // ── Default (Free tier) ──────────────────────────────────────────────
 
 const DEFAULT_FEATURES: FeatureFlags = {
-    patient_profile: false,
+    patient_profile: true,
     prescription_invoice: true,
     stats_dashboard: true,
     head_role: false,

@@ -1,10 +1,10 @@
 -- ============================================================================
--- TIER & PRIVILEGE SYSTEM
+-- TIER & PRIVILEGE SYSTEM (Synced to production 'subscription_tiers')
 -- ============================================================================
 
 -- 1. Create Tiers Table
-CREATE TABLE IF NOT EXISTS tiers (
-  id text PRIMARY KEY, -- 'free', 'basic', 'pro'
+CREATE TABLE IF NOT EXISTS subscription_tiers (
+  id text PRIMARY KEY, -- 'free', 'basic', 'professional', 'enterprise'
   name text NOT NULL,
   max_clinics int NOT NULL DEFAULT 1,
   max_receptionists_per_clinic int NOT NULL DEFAULT 1,
@@ -14,35 +14,37 @@ CREATE TABLE IF NOT EXISTS tiers (
   created_at timestamptz DEFAULT now()
 );
 
--- 2. Insert Default Tiers (Generous Free Tier as requested)
-INSERT INTO tiers (id, name, max_clinics, max_receptionists_per_clinic, max_transcriptions_per_day, max_custom_items, features)
+-- Enable RLS
+ALTER TABLE subscription_tiers ENABLE ROW LEVEL SECURITY;
+
+-- Allow read access to authenticated users
+DROP POLICY IF EXISTS "Authenticated users can view tiers" ON subscription_tiers;
+CREATE POLICY "Authenticated users can view tiers" ON subscription_tiers FOR SELECT USING (auth.role() = 'authenticated');
+
+-- 2. Insert Default Tiers
+INSERT INTO subscription_tiers (id, name, max_clinics, max_receptionists_per_clinic, max_transcriptions_per_day, max_custom_items, features)
 VALUES
-('free', 'Free', 2, 2, 30, 40, '{
-    "patient_profile": false,
-    "prescription_invoice": true,
-    "stats_dashboard": true,
-    "head_role": false,
-    "custom_drugs": true,
-    "whatsapp_notifications": true,
-    "audio_transcription": true
-}'),
-('basic', 'Basic', 5, 5, 60, 100, '{
+('free', 'Free', 1, 1, 10, 40, '{}'),
+('basic', 'Basic', 2, 2, 50, 100, '{
     "patient_profile": true,
     "prescription_invoice": true,
-    "stats_dashboard": true,
-    "head_role": true,
-    "custom_drugs": true,
-    "whatsapp_notifications": true,
-    "audio_transcription": true
+    "whatsapp_notifications": true
 }'),
-('pro', 'Pro', 99, 10, 100, 999, '{
+('professional', 'Professional', 5, 5, 999999, 999999, '{
     "patient_profile": true,
+    "stats_dashboard": "advanced",
+    "head_role_access": true,
+    "priority_support": true,
     "prescription_invoice": true,
-    "stats_dashboard": true,
-    "head_role": true,
-    "custom_drugs": true,
-    "whatsapp_notifications": true,
-    "audio_transcription": true
+    "whatsapp_notifications": true
+}'),
+('enterprise', 'Enterprise', 999999, 999999, 999999, 999999, '{
+    "patient_profile": true,
+    "stats_dashboard": "advanced_export",
+    "head_role_access": true,
+    "priority_support": "dedicated",
+    "prescription_invoice": true,
+    "whatsapp_notifications": true
 }')
 ON CONFLICT (id) DO UPDATE SET
   max_clinics = EXCLUDED.max_clinics,
@@ -51,10 +53,10 @@ ON CONFLICT (id) DO UPDATE SET
   max_custom_items = EXCLUDED.max_custom_items,
   features = EXCLUDED.features;
 
--- 3. Doctor Tiers Table (Subscriptions)
-CREATE TABLE IF NOT EXISTS doctor_tiers (
+-- 3. Doctor Subscriptions Table
+CREATE TABLE IF NOT EXISTS doctor_subscriptions (
   doctor_id uuid REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
-  tier_id text REFERENCES tiers(id) DEFAULT 'free',
+  tier_id text REFERENCES subscription_tiers(id) DEFAULT 'free',
   is_trial boolean DEFAULT false,
   trial_ends_at timestamptz,
   is_active boolean DEFAULT true,
@@ -62,12 +64,12 @@ CREATE TABLE IF NOT EXISTS doctor_tiers (
 );
 
 -- Enable RLS
-ALTER TABLE doctor_tiers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE doctor_subscriptions ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS "Doctors can view own tier" ON doctor_tiers;
+DROP POLICY IF EXISTS "Doctors can view own subscription" ON doctor_subscriptions;
 
-CREATE POLICY "Doctors can view own tier"
-  ON doctor_tiers FOR SELECT
+CREATE POLICY "Doctors can view own subscription"
+  ON doctor_subscriptions FOR SELECT
   USING (auth.uid() = doctor_id);
 
 -- 4. Feature Flags (Overrides)
@@ -88,9 +90,9 @@ CREATE POLICY "Doctors can view own flags"
   ON feature_flags FOR SELECT
   USING (auth.uid() = doctor_id);
 
--- 5. RPC: Get Doctor Tier (Used by tierService.ts)
+-- 5. RPC: Get Doctor Tier
 DROP FUNCTION IF EXISTS get_doctor_tier();
-CREATE OR REPLACE FUNCTION get_doctor_tier()
+CREATE OR REPLACE FUNCTION get_doctor_tier(p_doctor_id uuid DEFAULT auth.uid())
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -101,24 +103,33 @@ DECLARE
   v_features jsonb;
   v_override record;
   v_final_features jsonb;
+  v_trial_ends_at timestamptz;
+  v_is_active boolean;
+  v_target_id uuid;
 BEGIN
+  v_target_id := p_doctor_id;
+  
   -- Get doctor's assigned tier (default to 'free' if no record)
-  SELECT tier_id INTO v_tier_id FROM doctor_tiers WHERE doctor_id = auth.uid();
+  SELECT tier_id, trial_ends_at, is_active 
+  INTO v_tier_id, v_trial_ends_at, v_is_active 
+  FROM doctor_subscriptions 
+  WHERE doctor_id = v_target_id;
   
   IF v_tier_id IS NULL THEN
     v_tier_id := 'free';
+    v_is_active := true;
     -- Auto-create record for robustness
-    INSERT INTO doctor_tiers (doctor_id, tier_id) VALUES (auth.uid(), 'free') ON CONFLICT DO NOTHING;
+    INSERT INTO doctor_subscriptions (doctor_id, tier_id) VALUES (v_target_id, 'free') ON CONFLICT DO NOTHING;
   END IF;
 
   -- Fetch base tier definition
-  SELECT * INTO v_tier_data FROM tiers WHERE id = v_tier_id;
+  SELECT * INTO v_tier_data FROM subscription_tiers WHERE id = v_tier_id;
   
   v_features := v_tier_data.features;
   v_final_features := v_features;
 
   -- Apply overrides from feature_flags
-  FOR v_override IN SELECT feature_key, is_enabled FROM feature_flags WHERE doctor_id = auth.uid()
+  FOR v_override IN SELECT feature_key, is_enabled FROM feature_flags WHERE doctor_id = v_target_id
   LOOP
     v_final_features := jsonb_set(v_final_features, ARRAY[v_override.feature_key], to_jsonb(v_override.is_enabled));
   END LOOP;
@@ -131,35 +142,9 @@ BEGIN
     'max_transcriptions_per_day', v_tier_data.max_transcriptions_per_day,
     'max_custom_items', v_tier_data.max_custom_items,
     'features', v_final_features,
-    'is_trial', false, -- Placeholder for now
-    'trial_ends_at', null,
-    'is_active', true
-  );
-END;
-$$;
-
--- 6. RPC: Check Clinic Limit
-DROP FUNCTION IF EXISTS check_clinic_limit();
-CREATE OR REPLACE FUNCTION check_clinic_limit()
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-DECLARE
-  v_tier jsonb;
-  v_max int;
-  v_current int;
-BEGIN
-  v_tier := get_doctor_tier();
-  v_max := (v_tier->>'max_clinics')::int;
-  
-  SELECT count(*) INTO v_current FROM clinics WHERE doctor_id = auth.uid();
-  
-  RETURN jsonb_build_object(
-    'allowed', (v_current < v_max),
-    'current', v_current,
-    'max', v_max,
-    'tier_id', v_tier->>'tier_id'
+    'is_trial', (v_trial_ends_at IS NOT NULL AND v_trial_ends_at > now()),
+    'trial_ends_at', v_trial_ends_at,
+    'is_active', v_is_active
   );
 END;
 $$;

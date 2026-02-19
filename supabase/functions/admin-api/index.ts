@@ -34,10 +34,9 @@ Deno.serve(async (req) => {
         let error
 
         switch (action) {
-            // --- Subscription & Stats (Existing) ---
+            // --- Subscription & Stats ---
             case 'list_tiers':
-                // FIXED: Uses 'tiers' table instead of 'subscription_tiers'
-                ({ data: result, error } = await supabaseAdmin.from('tiers').select('*').order('max_clinics', { ascending: true }))
+                ({ data: result, error } = await supabaseAdmin.from('subscription_tiers').select('*').order('max_clinics', { ascending: true }))
                 break
             case 'list_subscriptions':
                 ({ data: result, error } = await supabaseAdmin.rpc('list_subscriptions'))
@@ -61,9 +60,8 @@ Deno.serve(async (req) => {
 
             // --- User Management ---
             case 'list_users':
-                const { data: usersData, error: usersError } = await supabaseAdmin.auth.admin.listUsers()
-                if (usersError) throw usersError
-                result = usersData.users
+                // FIXED: Use RPC to get users + correct roles from user_roles table
+                ({ data: result, error } = await supabaseAdmin.rpc('admin_list_users'))
                 break
             case 'delete_user':
                 const { error: delError } = await supabaseAdmin.auth.admin.deleteUser(params.userId)
@@ -71,11 +69,17 @@ Deno.serve(async (req) => {
                 result = { success: true }
                 break
             case 'assign_role':
-                // FIXED: Uses new RPC to sync synced both metadata and user_roles table
-                ({ data: result, error } = await supabaseAdmin.rpc('admin_assign_role', { p_user_id: params.userId, p_role: params.role }))
+                // 1. Update DB Role via RPC
+                const { error: rpcError } = await supabaseAdmin.rpc('admin_assign_role', { p_user_id: params.userId, p_role: params.role })
+                if (rpcError) throw rpcError
+
+                // 2. Update Auth Metadata (to keep in sync for frontend)
+                const { error: metaError } = await supabaseAdmin.auth.admin.updateUserById(params.userId, { user_metadata: { role: params.role } })
+                if (metaError) throw metaError
+
+                result = { success: true }
                 break
             case 'ban_user':
-                // Ban for 100 years
                 const { error: banError } = await supabaseAdmin.auth.admin.updateUserById(params.userId, { ban_duration: '876000h' })
                 if (banError) throw banError
                 result = { success: true }
@@ -88,6 +92,11 @@ Deno.serve(async (req) => {
             case 'reset_password':
                 const { error: pwdError } = await supabaseAdmin.auth.admin.updateUserById(params.userId, { password: params.password })
                 if (pwdError) throw pwdError
+                result = { success: true }
+                break
+            case 'confirm_user':
+                const { error: confirmError } = await supabaseAdmin.auth.admin.updateUserById(params.userId, { email_confirm: true })
+                if (confirmError) throw confirmError
                 result = { success: true }
                 break
 
