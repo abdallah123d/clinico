@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Appointment } from '../types';
-import { Calendar, CheckCircle, Clock, XCircle, User, Phone, ChevronRight, Loader2, Search, X, RefreshCw } from 'lucide-react';
+import { Calendar, CheckCircle, Clock, XCircle, User, Phone, ChevronRight, Loader2, Search, X, RefreshCw, MessageCircle } from 'lucide-react';
 
 interface AppointmentSidebarProps {
   appointments: Appointment[];
@@ -146,9 +146,25 @@ export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = React.memo(
                 <h3 className="font-semibold text-slate-800 text-sm truncate">{apt.name}</h3>
               </div>
 
-              <div className="flex items-center gap-2">
-                <Phone size={14} className="text-slate-400" />
-                <p className="text-xs text-slate-600 font-mono">{apt.phoneNumber}</p>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Phone size={14} className="text-slate-400" />
+                  <p className="text-xs text-slate-600 font-mono">{apt.phoneNumber}</p>
+                </div>
+
+                {apt.phoneNumber && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const cleanPhone = apt.phoneNumber.replace(/\D/g, '');
+                      window.open(`https://wa.me/${cleanPhone}`, '_blank');
+                    }}
+                    className="p-1.5 text-green-600 hover:bg-green-50 rounded-full transition-colors flex items-center justify-center border border-green-100/50 bg-green-50/30"
+                    title="Send WhatsApp Message"
+                  >
+                    <MessageCircle size={14} />
+                  </button>
+                )}
               </div>
 
               {selectedAppointmentId === apt.id && (
