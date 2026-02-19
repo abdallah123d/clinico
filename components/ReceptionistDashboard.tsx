@@ -1,10 +1,13 @@
 
 import React, { useState } from 'react';
-import { User, Appointment } from '../types';
+import { User, Appointment, PrescriptionInvoice } from '../types';
 import { dbService } from '../services/api';
-import { Calendar, User as UserIcon, Phone, Edit2, RefreshCw, Save, X, Plus, Clock, Banknote, MessageCircle } from 'lucide-react';
+import { getSupabaseClient } from '../services/supabaseAuth';
+import { getSupabaseConfig } from '../services/api';
+import { Calendar, User as UserIcon, Phone, Edit2, RefreshCw, Save, X, Plus, Clock, Banknote, MessageCircle, FileText, Loader2 } from 'lucide-react';
 import { PatientSearch } from './PatientSearch';
 import { PatientProfilePanel } from './PatientProfilePanel';
+import { PrescriptionPreview } from './PrescriptionPreview';
 import { generateTempId } from '../utils/helpers';
 
 interface ReceptionistDashboardProps {
@@ -49,6 +52,10 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
     status: 'pending',
     moneyPaid: ''
   });
+
+  // Prescription Invoice State
+  const [activeInvoice, setActiveInvoice] = useState<PrescriptionInvoice | null>(null);
+  const [generatingInvoice, setGeneratingInvoice] = useState<number | null>(null);
 
   const handleEditClick = (apt: Appointment) => {
     setEditingApt(apt);
@@ -161,6 +168,57 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
       case 'completed': return 'bg-green-100 text-green-700';
       case 'cancelled': return 'bg-red-100 text-red-700';
       default: return 'bg-amber-100 text-amber-700';
+    }
+  };
+
+  const handleGeneratePrescription = async (apt: Appointment) => {
+    setGeneratingInvoice(apt.id);
+    try {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+
+      const currentClinic = user.clinics?.find(c => c.id === clinicId);
+      const doctorId = currentClinic?.doctorId || user.id;
+
+      const { data, error } = await supabase.rpc('create_prescription_invoice', {
+        p_encounter_id: null,
+        p_doctor_id: doctorId,
+        p_clinic_id: clinicId || null,
+        p_patient_id: typeof apt.patientId === 'string' ? parseInt(apt.patientId) : apt.patientId,
+        p_patient_name: apt.name,
+        p_patient_phone: apt.phoneNumber,
+        p_doctor_name: null,
+        p_clinic_name: currentClinic?.name || null,
+        p_medications: 'Please add medications',
+        p_instructions: '',
+        p_diagnosis: ''
+      });
+
+      if (error) {
+        alert(`Failed to create invoice: ${error.message}`);
+        return;
+      }
+
+      const result = typeof data === 'string' ? JSON.parse(data) : data;
+      if (result.success) {
+        setActiveInvoice({
+          id: result.invoice_id,
+          patient_id: typeof apt.patientId === 'string' ? parseInt(apt.patientId) : apt.patientId,
+          patient_name: apt.name,
+          patient_phone: apt.phoneNumber,
+          doctor_name: '',
+          clinic_name: currentClinic?.name || '',
+          medications: 'Please add medications',
+          instructions: '',
+          diagnosis: '',
+          invoice_date: new Date().toISOString(),
+          status: 'preview'
+        });
+      }
+    } catch (e: any) {
+      alert(`Error: ${e.message}`);
+    } finally {
+      setGeneratingInvoice(null);
     }
   };
 
@@ -314,6 +372,17 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
                           </div>
                         ) : (
                           <div className="flex justify-end gap-1">
+                            {apt.status === 'completed' && (
+                              <button
+                                type="button"
+                                onClick={() => handleGeneratePrescription(apt)}
+                                disabled={generatingInvoice === apt.id}
+                                className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
+                                title="Generate Prescription"
+                              >
+                                {generatingInvoice === apt.id ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} />}
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => {
@@ -482,6 +551,16 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
             </form>
           </div>
         </div>
+      )}
+
+      {/* Prescription Preview Modal */}
+      {activeInvoice && (
+        <PrescriptionPreview
+          invoice={activeInvoice}
+          onConfirm={(inv) => setActiveInvoice(inv)}
+          onClose={() => setActiveInvoice(null)}
+          webhookUrl={getSupabaseConfig().receptionUrl || undefined}
+        />
       )}
     </div>
   );

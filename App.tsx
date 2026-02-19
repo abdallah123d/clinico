@@ -3,6 +3,7 @@ import { User, PatientRecord, WebhookResponse, Appointment, Clinic } from './typ
 import { dbService, transcriptionService } from './services/api';
 import { offlineService } from './services/offlineService';
 import { getSupabaseClient } from './services/supabaseAuth';
+import { tierService, TierData, FeatureFlags } from './services/tierService';
 import { AudioRecorder } from './components/AudioRecorder';
 import { AppointmentSidebar } from './components/AppointmentSidebar';
 import { SettingsModal } from './components/SettingsModal';
@@ -26,6 +27,13 @@ const App: React.FC = () => {
   const [showSettings, setShowSettings] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [activeClinicId, setActiveClinicId] = useState<string | undefined>(undefined);
+
+  // Tier & Feature Flags
+  const [tierData, setTierData] = useState<TierData | null>(null);
+  const enabledFeatures: FeatureFlags = tierData?.features ?? {
+    patient_profile: false, prescription_invoice: false, stats_dashboard: false,
+    head_role: false, custom_drugs: true, whatsapp_notifications: false, audio_transcription: true
+  };
 
   // Dashboard State
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -94,6 +102,8 @@ const App: React.FC = () => {
         dbService.getDoctorDisplayName().then(res => {
           if (res.found && res.name) setDoctorDisplayName(res.name);
         });
+        // Fetch tier data
+        tierService.getDoctorTier().then(td => setTierData(td));
       }
     }
   }, [user]);
@@ -465,8 +475,8 @@ const App: React.FC = () => {
   // --- DOCTOR VIEW ---
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col relative">
-      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
-      {showStats && <StatsDashboard onClose={() => setShowStats(false)} clinicId={activeClinicId} />}
+      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} tierData={tierData} onTierRefresh={() => tierService.getDoctorTier(true).then(td => setTierData(td))} />}
+      {enabledFeatures.stats_dashboard && showStats && <StatsDashboard onClose={() => setShowStats(false)} clinicId={activeClinicId} />}
 
       {/* Floating Navigation Buttons (Doctor Only) */}
       {appointments.length > 0 && (
@@ -531,7 +541,7 @@ const App: React.FC = () => {
         <div className="lg:col-span-2 space-y-6">
 
           {/* Patient Medical Profile (shows when a patient is selected) */}
-          {isDraftFilled && patientIdInput && (
+          {enabledFeatures.patient_profile && isDraftFilled && patientIdInput && (
             <PatientProfilePanel
               patientId={patientIdInput}
               patientName={patientName}

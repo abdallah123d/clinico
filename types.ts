@@ -121,6 +121,26 @@ export interface PatientProfile {
   updated_at?: string;
 }
 
+export interface PrescriptionInvoice {
+  id?: string;
+  encounter_id?: number;
+  doctor_id?: string;
+  clinic_id?: string;
+  patient_id: number;
+  patient_name: string;
+  patient_phone: string;
+  doctor_name: string;
+  clinic_name: string;
+  medications: string;
+  instructions: string;
+  diagnosis?: string;
+  invoice_date: string;
+  status: 'preview' | 'confirmed' | 'sent';
+  confirmed_by?: string;
+  confirmed_at?: string;
+  sent_via?: string[];
+}
+
 export enum RecorderState {
   IDLE = 'idle',
   RECORDING = 'recording',
