@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS tiers (
 INSERT INTO tiers (id, name, max_clinics, max_receptionists_per_clinic, max_transcriptions_per_day, max_custom_items, features)
 VALUES
 ('free', 'Free', 2, 2, 30, 40, '{
-    "patient_profile": true,
+    "patient_profile": false,
     "prescription_invoice": true,
     "stats_dashboard": true,
     "head_role": false,
@@ -64,6 +64,8 @@ CREATE TABLE IF NOT EXISTS doctor_tiers (
 -- Enable RLS
 ALTER TABLE doctor_tiers ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Doctors can view own tier" ON doctor_tiers;
+
 CREATE POLICY "Doctors can view own tier"
   ON doctor_tiers FOR SELECT
   USING (auth.uid() = doctor_id);
@@ -80,11 +82,14 @@ CREATE TABLE IF NOT EXISTS feature_flags (
 
 ALTER TABLE feature_flags ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Doctors can view own flags" ON feature_flags;
+
 CREATE POLICY "Doctors can view own flags"
   ON feature_flags FOR SELECT
   USING (auth.uid() = doctor_id);
 
 -- 5. RPC: Get Doctor Tier (Used by tierService.ts)
+DROP FUNCTION IF EXISTS get_doctor_tier();
 CREATE OR REPLACE FUNCTION get_doctor_tier()
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -134,6 +139,7 @@ END;
 $$;
 
 -- 6. RPC: Check Clinic Limit
+DROP FUNCTION IF EXISTS check_clinic_limit();
 CREATE OR REPLACE FUNCTION check_clinic_limit()
 RETURNS jsonb
 LANGUAGE plpgsql
