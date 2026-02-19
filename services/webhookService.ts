@@ -678,6 +678,109 @@ export const dbService = {
       console.error("RPC Get Clinic Patient Count Error:", error);
       return { count: 0, period };
     }
+  },
+
+  // ── Custom Drugs (per Doctor) ─────────────────────────────────────────
+
+  /**
+   * Get all custom drugs for the current doctor.
+   */
+  getCustomDrugs: async (): Promise<{ id: string; name: string }[]> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return [];
+    try {
+      const { data, error } = await supabase.rpc('get_doctor_custom_drugs');
+      if (error) throw error;
+      return data || [];
+    } catch (error) {
+      console.error("RPC Get Custom Drugs Error:", error);
+      return [];
+    }
+  },
+
+  /**
+   * Add a custom drug for the current doctor.
+   */
+  addCustomDrug: async (name: string): Promise<{ success: boolean; id?: string; message: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, message: 'Supabase not initialized' };
+    try {
+      const { data, error } = await supabase.rpc('add_doctor_custom_drug', { p_name: name });
+      if (error) throw error;
+      return data;
+    } catch (error: any) {
+      console.error("RPC Add Custom Drug Error:", error);
+      return { success: false, message: error.message };
+    }
+  },
+
+  /**
+   * Delete a custom drug by ID.
+   */
+  deleteCustomDrug: async (id: string): Promise<{ success: boolean; message: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, message: 'Supabase not initialized' };
+    try {
+      const { data, error } = await supabase.rpc('delete_doctor_custom_drug', { p_id: id });
+      if (error) throw error;
+      return data;
+    } catch (error: any) {
+      console.error("RPC Delete Custom Drug Error:", error);
+      return { success: false, message: error.message };
+    }
+  },
+
+  // ── Custom Instructions / Investigations (per Doctor) ─────────────────
+
+  /**
+   * Get all custom instructions for the current doctor.
+   */
+  getCustomInstructions: async (): Promise<{ id: string; content: string; category: string }[]> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return [];
+    try {
+      const { data, error } = await supabase.rpc('get_doctor_custom_instructions');
+      if (error) throw error;
+      return data || [];
+    } catch (error) {
+      console.error("RPC Get Custom Instructions Error:", error);
+      return [];
+    }
+  },
+
+  /**
+   * Add a custom instruction for the current doctor.
+   */
+  addCustomInstruction: async (content: string, category: string = 'General'): Promise<{ success: boolean; id?: string; message: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, message: 'Supabase not initialized' };
+    try {
+      const { data, error } = await supabase.rpc('add_doctor_custom_instruction', {
+        p_content: content,
+        p_category: category
+      });
+      if (error) throw error;
+      return data;
+    } catch (error: any) {
+      console.error("RPC Add Custom Instruction Error:", error);
+      return { success: false, message: error.message };
+    }
+  },
+
+  /**
+   * Delete a custom instruction by ID.
+   */
+  deleteCustomInstruction: async (id: string): Promise<{ success: boolean; message: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, message: 'Supabase not initialized' };
+    try {
+      const { data, error } = await supabase.rpc('delete_doctor_custom_instruction', { p_id: id });
+      if (error) throw error;
+      return data;
+    } catch (error: any) {
+      console.error("RPC Delete Custom Instruction Error:", error);
+      return { success: false, message: error.message };
+    }
   }
 };
 

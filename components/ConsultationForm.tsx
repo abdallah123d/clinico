@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import {
   Edit3, FileText, User as UserIcon, RefreshCw, Phone, ClipboardList, Pill, CheckCircle, Save, X,
-  HeartPulse, Wind, Utensils, TestTube, Activity, Brain, Droplet, Baby, ShieldPlus, Stethoscope, Plus, Search
+  HeartPulse, Wind, Utensils, TestTube, Activity, Brain, Droplet, Baby, ShieldPlus, Stethoscope, Plus, Search,
+  Trash2, ChevronDown, ChevronRight
 } from 'lucide-react';
 import { MiniAudioRecorder } from './MiniAudioRecorder';
 import { transcriptionService, dbService } from '../services/api';
@@ -117,7 +118,22 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
   const [filteredMeds, setFilteredMeds] = useState<string[]>([]);
   const [isMedListVisible, setIsMedListVisible] = useState(false);
 
-  const ALL_MEDICATIONS = React.useMemo(() => [
+  // --- Custom Drug State ---
+  const [customDrugs, setCustomDrugs] = useState<{ id: string; name: string }[]>([]);
+  const [showAddDrug, setShowAddDrug] = useState(false);
+  const [newDrugName, setNewDrugName] = useState('');
+  const [addingDrug, setAddingDrug] = useState(false);
+  const [showManageDrugs, setShowManageDrugs] = useState(false);
+
+  // --- Custom Instructions State ---
+  const [customInstructions, setCustomInstructions] = useState<{ id: string; content: string; category: string }[]>([]);
+  const [showCustomInstructions, setShowCustomInstructions] = useState(false);
+  const [showAddInstruction, setShowAddInstruction] = useState(false);
+  const [newInstructionContent, setNewInstructionContent] = useState('');
+  const [newInstructionCategory, setNewInstructionCategory] = useState('General');
+  const [addingInstruction, setAddingInstruction] = useState(false);
+
+  const DEFAULT_MEDICATIONS = React.useMemo(() => [
     "Panadol (Paracetamol)", "Augmentin (Amoxicillin/Clavulanic Acid)", "Controloc (Pantoprazole)", "Concor (Bisoprolol)",
     "Voltaren (Diclofenac Sodium)", "Clexane (Enoxaparin)", "Glucophage (Metformin)", "Hibiotic (Amoxicillin/Clavulanic Acid)",
     "Cataflam (Diclofenac Potassium)", "Alphintern (Chymotrypsin/Trypsin)", "Nexium (Esomeprazole)", "Adolor (Ketorolac)",
@@ -146,6 +162,13 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
     "Capoten (Captopril)", "test (test)"
   ], []);
 
+  // Merge default + custom drugs for autocomplete
+  const ALL_MEDICATIONS = React.useMemo(() => {
+    const customNames = customDrugs.map(d => d.name);
+    const defaultFiltered = DEFAULT_MEDICATIONS.filter(d => !customNames.includes(d));
+    return [...customNames, ...defaultFiltered];
+  }, [DEFAULT_MEDICATIONS, customDrugs]);
+
   const activeBranchSuggestions = React.useMemo(() =>
     MEDICAL_BRANCHES.find(b => b.id === activeBranchId)?.suggestions || [],
     [activeBranchId]);
@@ -155,7 +178,7 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
   const [topHistory, setTopHistory] = useState<string[]>([]);
   const [topInstructions, setTopInstructions] = useState<string[]>([]);
 
-  // Fetch Top Items on mount
+  // Fetch Top Items + Custom Lists on mount
   useEffect(() => {
     const fetchTopItems = async () => {
       const meds = await dbService.getDoctorTopItems('medication');
@@ -166,9 +189,66 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
 
       const inst = await dbService.getDoctorTopItems('instruction');
       setTopInstructions(inst.map(i => i.content));
+
+      // Load custom drugs & instructions
+      const drugs = await dbService.getCustomDrugs();
+      setCustomDrugs(drugs);
+
+      const customInst = await dbService.getCustomInstructions();
+      setCustomInstructions(customInst);
     };
     fetchTopItems();
   }, []);
+
+  // --- Custom Drug Handlers ---
+  const handleAddCustomDrug = async () => {
+    const name = newDrugName.trim();
+    if (!name) return;
+    setAddingDrug(true);
+    const result = await dbService.addCustomDrug(name);
+    if (result.success && result.id) {
+      setCustomDrugs(prev => [...prev, { id: result.id!, name }]);
+    }
+    setNewDrugName('');
+    setShowAddDrug(false);
+    setAddingDrug(false);
+  };
+
+  const handleDeleteCustomDrug = async (id: string) => {
+    await dbService.deleteCustomDrug(id);
+    setCustomDrugs(prev => prev.filter(d => d.id !== id));
+  };
+
+  // --- Custom Instruction Handlers ---
+  const handleAddCustomInstruction = async () => {
+    const content = newInstructionContent.trim();
+    if (!content) return;
+    setAddingInstruction(true);
+    const result = await dbService.addCustomInstruction(content, newInstructionCategory);
+    if (result.success && result.id) {
+      setCustomInstructions(prev => [...prev, { id: result.id!, content, category: newInstructionCategory }]);
+    }
+    setNewInstructionContent('');
+    setNewInstructionCategory('General');
+    setShowAddInstruction(false);
+    setAddingInstruction(false);
+  };
+
+  const handleDeleteCustomInstruction = async (id: string) => {
+    await dbService.deleteCustomInstruction(id);
+    setCustomInstructions(prev => prev.filter(i => i.id !== id));
+  };
+
+  // Group custom instructions by category
+  const groupedInstructions = React.useMemo(() => {
+    const groups: Record<string, { id: string; content: string }[]> = {};
+    customInstructions.forEach(item => {
+      const cat = item.category || 'General';
+      if (!groups[cat]) groups[cat] = [];
+      groups[cat].push({ id: item.id, content: item.content });
+    });
+    return groups;
+  }, [customInstructions]);
 
   const handleQuickAdd = (item: string, currentText: string, setText: (s: string) => void) => {
     const newText = currentText ? `${currentText}\n${item}` : item;
@@ -361,8 +441,84 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
         <div className="relative">
           <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center justify-between gap-2">
             <span className="flex items-center gap-2"><Pill size={16} /> Medications</span>
-            <span className="text-[10px] text-slate-400 font-normal hidden sm:inline-block">Search to auto-add</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowManageDrugs(v => !v)}
+                className="text-[10px] text-medical-500 hover:text-medical-700 font-medium transition-colors"
+              >
+                {showManageDrugs ? 'Hide My Drugs' : `My Drugs (${customDrugs.length})`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAddDrug(v => !v)}
+                className="flex items-center gap-0.5 text-[10px] text-emerald-500 hover:text-emerald-700 font-medium transition-colors"
+              >
+                <Plus size={10} /> Add Drug
+              </button>
+            </div>
           </label>
+
+          {/* Add Custom Drug Inline Form */}
+          {showAddDrug && (
+            <div className="mb-3 p-3 bg-emerald-50 border border-emerald-200 rounded-lg animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={newDrugName}
+                  onChange={(e) => setNewDrugName(e.target.value)}
+                  placeholder="Enter drug name (e.g., Augmentin 1g)"
+                  className="flex-1 px-3 py-1.5 text-xs border border-emerald-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white"
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleAddCustomDrug(); }}
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={handleAddCustomDrug}
+                  disabled={addingDrug || !newDrugName.trim()}
+                  className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white text-xs rounded-lg font-medium disabled:opacity-50 transition-colors"
+                >
+                  {addingDrug ? '...' : 'Save'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setShowAddDrug(false); setNewDrugName(''); }}
+                  className="p-1.5 text-slate-400 hover:text-red-500 transition-colors"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Manage Custom Drugs Panel */}
+          {showManageDrugs && customDrugs.length > 0 && (
+            <div className="mb-3 p-3 bg-blue-50 border border-blue-200 rounded-lg animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-xs font-bold text-blue-600 uppercase tracking-wider">My Custom Drugs ({customDrugs.length})</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {customDrugs.map((drug) => (
+                  <div key={drug.id} className="flex items-center gap-1 px-2.5 py-1 bg-white border border-blue-200 rounded-full text-xs text-blue-700 font-medium group/drug">
+                    <Pill size={10} className="text-blue-400" />
+                    <span
+                      className="cursor-pointer hover:text-medical-600"
+                      onClick={() => handleAppendText(setMedications, `- ${drug.name}`)}
+                      title="Click to add to medications"
+                    >{drug.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCustomDrug(drug.id)}
+                      className="ml-0.5 p-0.5 text-slate-300 hover:text-red-500 opacity-0 group-hover/drug:opacity-100 transition-all"
+                      title="Remove"
+                    >
+                      <Trash2 size={10} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Medication Autocomplete Search */}
           <div className="relative mb-3 group/search">
@@ -371,7 +527,7 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
               <input
                 type="text"
                 value={medSearchTerm}
-                placeholder="Search (e.g., Panadol)..."
+                placeholder="Search drugs (default + your custom list)..."
                 className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-medical-500 bg-slate-50 focus:bg-white transition-all"
                 onChange={(e) => {
                   const term = e.target.value;
@@ -402,22 +558,26 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
             {isMedListVisible && (
               <div className="absolute top-full left-0 right-0 bg-white border border-slate-200 rounded-lg shadow-lg mt-1 max-h-48 overflow-y-auto z-40 animate-in fade-in zoom-in-95 duration-100">
                 {filteredMeds.length > 0 ? (
-                  filteredMeds.map((med, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      className="w-full text-left px-3 py-2 text-xs hover:bg-medical-50 hover:text-medical-700 text-slate-700 font-medium truncate border-b border-slate-50 last:border-0 transition-colors flex items-center gap-2"
-                      onMouseDown={(e) => {
-                        e.preventDefault(); // Prevent blur
-                        handleAppendText(setMedications, `- ${med}`);
-                        setMedSearchTerm('');
-                        setIsMedListVisible(false);
-                      }}
-                    >
-                      <Pill size={10} className="text-slate-400" />
-                      {med}
-                    </button>
-                  ))
+                  filteredMeds.map((med, idx) => {
+                    const isCustom = customDrugs.some(d => d.name === med);
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        className="w-full text-left px-3 py-2 text-xs hover:bg-medical-50 hover:text-medical-700 text-slate-700 font-medium truncate border-b border-slate-50 last:border-0 transition-colors flex items-center gap-2"
+                        onMouseDown={(e) => {
+                          e.preventDefault(); // Prevent blur
+                          handleAppendText(setMedications, `- ${med}`);
+                          setMedSearchTerm('');
+                          setIsMedListVisible(false);
+                        }}
+                      >
+                        <Pill size={10} className={isCustom ? 'text-emerald-500' : 'text-slate-400'} />
+                        {med}
+                        {isCustom && <span className="ml-auto text-[9px] text-emerald-500 font-semibold">CUSTOM</span>}
+                      </button>
+                    );
+                  })
                 ) : (
                   <div className="px-3 py-2 text-xs text-slate-400 italic">No matches found</div>
                 )}
@@ -503,6 +663,110 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
               </div>
             </div>
           )}
+
+          {/* ── Expandable Custom Investigations & Instructions ── */}
+          <div className="mb-2">
+            <button
+              type="button"
+              onClick={() => setShowCustomInstructions(v => !v)}
+              className="flex items-center gap-2 w-full px-3 py-2 bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-lg text-xs font-semibold text-violet-700 transition-all"
+            >
+              {showCustomInstructions ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              <ClipboardList size={14} />
+              My Custom Investigations & Instructions ({customInstructions.length})
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setShowAddInstruction(v => !v); }}
+                className="ml-auto flex items-center gap-0.5 text-[10px] text-emerald-500 hover:text-emerald-700 font-medium transition-colors"
+              >
+                <Plus size={10} /> Add
+              </button>
+            </button>
+
+            {/* Add Custom Instruction Form */}
+            {showAddInstruction && (
+              <div className="mt-2 p-3 bg-emerald-50 border border-emerald-200 rounded-lg animate-in fade-in slide-in-from-top-2 duration-200">
+                <div className="flex flex-col gap-2">
+                  <input
+                    type="text"
+                    value={newInstructionContent}
+                    onChange={(e) => setNewInstructionContent(e.target.value)}
+                    placeholder="Enter instruction or investigation (e.g., MRI Brain with contrast)"
+                    className="w-full px-3 py-1.5 text-xs border border-emerald-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white"
+                    onKeyDown={(e) => { if (e.key === 'Enter') handleAddCustomInstruction(); }}
+                    autoFocus
+                  />
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={newInstructionCategory}
+                      onChange={(e) => setNewInstructionCategory(e.target.value)}
+                      className="px-2 py-1.5 text-xs border border-emerald-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    >
+                      <option value="General">General</option>
+                      <option value="Lab">Lab</option>
+                      <option value="Imaging">Imaging</option>
+                      <option value="Procedure">Procedure</option>
+                      <option value="Follow-up">Follow-up</option>
+                      <option value="Lifestyle">Lifestyle</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleAddCustomInstruction}
+                      disabled={addingInstruction || !newInstructionContent.trim()}
+                      className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white text-xs rounded-lg font-medium disabled:opacity-50 transition-colors"
+                    >
+                      {addingInstruction ? '...' : 'Save'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setShowAddInstruction(false); setNewInstructionContent(''); }}
+                      className="p-1.5 text-slate-400 hover:text-red-500 transition-colors"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Custom Instructions List (expanded) */}
+            {showCustomInstructions && customInstructions.length > 0 && (
+              <div className="mt-2 p-3 bg-violet-50/50 border border-violet-200 rounded-lg animate-in fade-in slide-in-from-top-2 duration-200 max-h-64 overflow-y-auto">
+                {(Object.entries(groupedInstructions) as [string, { id: string; content: string }[]][]).map(([category, items]) => (
+                  <div key={category} className="mb-3 last:mb-0">
+                    <span className="text-[10px] font-bold text-violet-500 uppercase tracking-wider mb-1 block">{category}</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {items.map((item) => (
+                        <div key={item.id} className="flex items-center gap-1 group/inst">
+                          <button
+                            type="button"
+                            onClick={() => handleAppendText(setInstructions, `- ${item.content}`)}
+                            className="px-2.5 py-1 bg-white border border-violet-200 rounded-full text-xs font-medium text-violet-700 hover:border-medical-400 hover:text-medical-600 hover:shadow-sm transition-all flex items-center gap-1"
+                          >
+                            <Plus size={10} className="text-violet-400" />
+                            {item.content}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCustomInstruction(item.id)}
+                            className="p-0.5 text-slate-300 hover:text-red-500 opacity-0 group-hover/inst:opacity-100 transition-all"
+                            title="Remove"
+                          >
+                            <Trash2 size={10} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {showCustomInstructions && customInstructions.length === 0 && (
+              <div className="mt-2 p-3 bg-violet-50/50 border border-violet-200 rounded-lg text-xs text-slate-400 italic text-center">
+                No custom instructions yet. Click "+ Add" to create your first one.
+              </div>
+            )}
+          </div>
 
           {renderQuickAdd(topInstructions, instructions, setInstructions)}
 
