@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, Loader2 } from 'lucide-react';
+import { Search, Loader2, MessageCircle } from 'lucide-react';
 import { dbService } from '../services/api';
 import { PatientRecord, User } from '../types';
 import { formatPhoneForDisplay } from '../utils/helpers';
@@ -113,7 +113,22 @@ export const PatientSearch: React.FC<PatientSearchProps> = ({ user, onSelectReco
                 <span className="font-bold text-slate-700 group-hover:text-medical-700">
                   {record.date ? new Date(record.date).toLocaleDateString() : 'No Date'}
                 </span>
-                {record.status && <span className="text-xs px-2 py-1 bg-green-100 text-green-700 rounded-full">{record.status}</span>}
+                <div className="flex items-center gap-2">
+                  {record.phoneNumber && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const cleanPhone = record.phoneNumber.replace(/\D/g, '');
+                        window.open(`https://wa.me/${cleanPhone}`, '_blank');
+                      }}
+                      className="p-1 text-green-600 hover:bg-green-50 rounded transition-colors"
+                      title="Send WhatsApp Message"
+                    >
+                      <MessageCircle size={14} />
+                    </button>
+                  )}
+                  {record.status && <span className="text-xs px-2 py-1 bg-green-100 text-green-700 rounded-full">{record.status}</span>}
+                </div>
               </div>
               <div className="text-xs text-slate-400 mb-2 font-mono">ID: {record.patientId}</div>
 

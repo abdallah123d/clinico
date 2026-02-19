@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { User, Appointment } from '../types';
 import { dbService } from '../services/api';
-import { Calendar, User as UserIcon, Phone, Edit2, RefreshCw, Save, X, Plus, Clock, Banknote } from 'lucide-react';
+import { Calendar, User as UserIcon, Phone, Edit2, RefreshCw, Save, X, Plus, Clock, Banknote, MessageCircle } from 'lucide-react';
 import { PatientSearch } from './PatientSearch';
 import { PatientProfilePanel } from './PatientProfilePanel';
 import { generateTempId } from '../utils/helpers';
@@ -249,7 +249,24 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
                             onChange={e => setEditForm({ ...editForm, phoneNumber: e.target.value })}
                             className="w-full p-1 border rounded"
                           />
-                        ) : apt.phoneNumber}
+                        ) : (
+                          <div className="flex items-center justify-between group/contact">
+                            <span>{apt.phoneNumber}</span>
+                            {apt.phoneNumber && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const cleanPhone = apt.phoneNumber.replace(/\D/g, '');
+                                  window.open(`https://wa.me/${cleanPhone}`, '_blank');
+                                }}
+                                className="p-1 text-green-600 hover:bg-green-50 rounded transition-colors"
+                                title="Send WhatsApp Message"
+                              >
+                                <MessageCircle size={14} />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="p-3">
                         {editingApt?.id === apt.id ? (

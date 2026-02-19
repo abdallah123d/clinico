@@ -4,7 +4,7 @@ import {
     ChevronDown, ChevronRight, Save, Loader2, X,
     Droplet, Ruler, Weight, Phone, MapPin, Briefcase,
     Baby, Shield, FileText, Plus, Cigarette, Wine,
-    Stethoscope, Scissors, Building2, CreditCard
+    Stethoscope, Scissors, Building2, CreditCard, MessageCircle
 } from 'lucide-react';
 import { PatientProfile } from '../types';
 import { dbService } from '../services/api';
@@ -50,13 +50,28 @@ const FieldInput = ({ label, field, type = 'text', placeholder = '', icon: Icon,
                 {(profile?.[field] as string) || <span className="text-slate-400 italic">—</span>}
             </div>
         ) : (
-            <input
-                type={type}
-                value={(profile?.[field] as string) || ''}
-                onChange={(e) => updateField(field, e.target.value)}
-                placeholder={placeholder}
-                className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-medical-400 bg-white hover:border-slate-300 transition-all"
-            />
+            <div className="relative group/phone">
+                <input
+                    type={type}
+                    value={(profile?.[field] as string) || ''}
+                    onChange={(e) => updateField(field, e.target.value)}
+                    placeholder={placeholder}
+                    className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-medical-400 bg-white hover:border-slate-300 transition-all pr-8"
+                />
+                {(field === 'phone_primary' || field === 'phone_secondary') && (profile?.[field] as string) && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            const cleanPhone = (profile[field] as string).replace(/\D/g, '');
+                            window.open(`https://wa.me/${cleanPhone}`, '_blank');
+                        }}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-green-600 hover:text-green-700 transition-colors"
+                        title="Send WhatsApp Message"
+                    >
+                        <MessageCircle size={14} />
+                    </button>
+                )}
+            </div>
         )}
     </div>
 );
