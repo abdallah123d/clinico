@@ -680,6 +680,26 @@ export const dbService = {
     }
   },
 
+  /**
+   * Fetches comprehensive analytics for the Head Dashboard.
+   */
+  getClinicAnalytics: async (clinicId: string, period: string = '30_days'): Promise<any> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, message: 'Supabase not initialized' };
+    try {
+      const { data, error } = await supabase.rpc('get_clinic_analytics', {
+        p_clinic_id: clinicId,
+        p_info_period: period
+      });
+
+      if (error) throw error;
+      return data;
+    } catch (error: any) {
+      console.error("RPC Get Clinic Analytics Error:", error);
+      return { success: false, message: error.message };
+    }
+  },
+
   // ── Custom Drugs (per Doctor) ─────────────────────────────────────────
 
   /**
