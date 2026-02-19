@@ -4,6 +4,7 @@ import { User, Appointment } from '../types';
 import { dbService } from '../services/api';
 import { Calendar, User as UserIcon, Phone, Edit2, RefreshCw, Save, X, Plus, Clock, Banknote } from 'lucide-react';
 import { PatientSearch } from './PatientSearch';
+import { PatientProfilePanel } from './PatientProfilePanel';
 import { generateTempId } from '../utils/helpers';
 
 interface ReceptionistDashboardProps {
@@ -27,6 +28,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
 }) => {
   const [editingApt, setEditingApt] = useState<Appointment | null>(null);
   const [processingAction, setProcessingAction] = useState(false);
+  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
+  const [selectedPatientName, setSelectedPatientName] = useState<string>('');
 
   // Add Modal State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -296,6 +299,17 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
                           <div className="flex justify-end gap-1">
                             <button
                               type="button"
+                              onClick={() => {
+                                setSelectedPatientId(apt.patientId.toString());
+                                setSelectedPatientName(apt.name);
+                              }}
+                              className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg"
+                              title="View Profile"
+                            >
+                              <UserIcon size={16} />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => handleEditClick(apt)}
                               className="p-2 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg"
                               title="Edit Details"
@@ -327,12 +341,24 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
         <PatientSearch
           user={user}
           onSelectRecord={(record) => {
-            alert(`Patient Record View:\n\nDate: ${new Date(record.date).toLocaleDateString()}\nHistory: ${record.history}\nMeds: ${record.medications}`);
+            setSelectedPatientId(record.patientId.toString());
+            setSelectedPatientName(record.patientName || '');
           }}
         />
         <div className="text-xs text-slate-400 italic text-center">
-          * Click a record to view details popup
+          * Click a record to view/edit patient profile
         </div>
+
+        {/* Patient Profile Panel (Edit mode for receptionist) */}
+        {selectedPatientId && (
+          <PatientProfilePanel
+            patientId={selectedPatientId}
+            patientName={selectedPatientName}
+            clinicId={clinicId}
+            mode="edit"
+            doctorId={user.clinics?.find(c => c.id === clinicId)?.doctorId}
+          />
+        )}
       </div>
 
       {/* Add Appointment Modal */}

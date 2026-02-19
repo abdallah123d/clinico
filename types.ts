@@ -68,6 +68,59 @@ export interface ReceptionistActionPayload {
   };
 }
 
+export interface PatientProfile {
+  id?: string;
+  patient_id: number;
+  doctor_id?: string;
+  clinic_id?: string;
+  found?: boolean;
+
+  // Demographics
+  full_name?: string;
+  date_of_birth?: string;
+  gender?: 'male' | 'female' | 'other';
+  national_id?: string;
+  phone_primary?: string;
+  phone_secondary?: string;
+  address?: string;
+  occupation?: string;
+  marital_status?: 'single' | 'married' | 'divorced' | 'widowed';
+  blood_type?: 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-';
+
+  // Anthropometrics
+  height_cm?: number;
+  weight_kg?: number;
+
+  // Medical History
+  chronic_diseases?: string[];
+  surgical_history?: string;
+  past_hospitalizations?: string;
+
+  // Allergies
+  drug_allergies?: string[];
+  food_allergies?: string[];
+  other_allergies?: string;
+
+  // Family & Social
+  family_history?: string;
+  smoking_status?: 'never' | 'former' | 'current';
+  alcohol_use?: 'none' | 'social' | 'regular';
+  special_habits?: string;
+
+  // Insurance
+  insurance_provider?: string;
+  insurance_id?: string;
+  emergency_contact_name?: string;
+  emergency_contact_phone?: string;
+
+  // Notes
+  doctor_notes?: string;
+
+  // Timestamps
+  created_at?: string;
+  updated_at?: string;
+}
+
 export enum RecorderState {
   IDLE = 'idle',
   RECORDING = 'recording',

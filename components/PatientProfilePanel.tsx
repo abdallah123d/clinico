@@ -1,0 +1,573 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+    User as UserIcon, Heart, AlertTriangle, ShieldAlert,
+    ChevronDown, ChevronRight, Save, Loader2, X,
+    Droplet, Ruler, Weight, Phone, MapPin, Briefcase,
+    Baby, Shield, FileText, Plus, Cigarette, Wine,
+    Stethoscope, Scissors, Building2, CreditCard
+} from 'lucide-react';
+import { PatientProfile } from '../types';
+import { dbService } from '../services/api';
+
+// ── Common Chronic Disease Presets ─────────────────────────────────────────
+const CHRONIC_PRESETS = [
+    'Diabetes Mellitus (DM)', 'Hypertension (HTN)', 'Ischemic Heart Disease (IHD)',
+    'Heart Failure (HF)', 'Atrial Fibrillation (AF)', 'COPD', 'Bronchial Asthma',
+    'Chronic Kidney Disease (CKD)', 'Liver Cirrhosis', 'Hypothyroidism',
+    'Hyperthyroidism', 'Rheumatoid Arthritis', 'SLE', 'Epilepsy',
+    'Depression', 'Anxiety Disorder', 'Dyslipidemia', 'Gout',
+    'Peptic Ulcer Disease', 'IBD (Crohn/UC)', 'Osteoporosis', 'BPH',
+    'PCOS', 'Migraine'
+];
+
+const COMMON_DRUG_ALLERGIES = [
+    'Penicillin', 'Sulfonamides', 'NSAIDs', 'Aspirin', 'Cephalosporins',
+    'Fluoroquinolones', 'Tetracyclines', 'Metformin', 'ACE Inhibitors',
+    'Contrast Dye', 'Latex', 'Codeine', 'Morphine', 'Lidocaine'
+];
+
+interface PatientProfilePanelProps {
+    patientId: string;
+    patientName?: string;
+    phoneNumber?: string;
+    clinicId?: string;
+    mode?: 'full' | 'edit' | 'readonly';
+    doctorId?: string;
+}
+
+export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
+    patientId, patientName, phoneNumber, clinicId, mode = 'full', doctorId
+}) => {
+    const isReadonly = mode === 'readonly';
+    const [profile, setProfile] = useState<PatientProfile | null>(null);
+    const [isExpanded, setIsExpanded] = useState(false);
+    const [activeTab, setActiveTab] = useState<string>('demographics');
+    const [loading, setLoading] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [hasChanges, setHasChanges] = useState(false);
+    const [saveMessage, setSaveMessage] = useState('');
+
+    // Chip input states
+    const [newChronicInput, setNewChronicInput] = useState('');
+    const [newDrugAllergyInput, setNewDrugAllergyInput] = useState('');
+    const [newFoodAllergyInput, setNewFoodAllergyInput] = useState('');
+    const [showChronicPresets, setShowChronicPresets] = useState(false);
+    const [showAllergyPresets, setShowAllergyPresets] = useState(false);
+
+    // Load profile when patientId changes
+    useEffect(() => {
+        if (!patientId || patientId === '') return;
+        loadProfile();
+    }, [patientId]);
+
+    const loadProfile = async () => {
+        setLoading(true);
+        try {
+            const data = await dbService.getPatientProfile(patientId, doctorId);
+            if (data.found) {
+                setProfile(data as PatientProfile);
+            } else {
+                // Initialize empty profile
+                setProfile({
+                    patient_id: parseInt(patientId, 10),
+                    full_name: patientName || '',
+                    phone_primary: phoneNumber || '',
+                    clinic_id: clinicId,
+                    chronic_diseases: [],
+                    drug_allergies: [],
+                    food_allergies: [],
+                });
+            }
+            setHasChanges(false);
+        } catch (err) {
+            console.error('Failed to load profile:', err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const updateField = useCallback((field: keyof PatientProfile, value: any) => {
+        setProfile(prev => prev ? { ...prev, [field]: value } : prev);
+        setHasChanges(true);
+    }, []);
+
+    const handleSave = async () => {
+        if (!profile) return;
+        setSaving(true);
+        setSaveMessage('');
+        try {
+            const saveData: Record<string, any> = {
+                ...profile,
+                patient_id: parseInt(patientId, 10),
+                clinic_id: clinicId,
+            };
+            if (doctorId) saveData.doctor_id = doctorId;
+            // Remove meta fields
+            delete saveData.found;
+            delete saveData.id;
+            delete saveData.doctor_id;
+            delete saveData.created_at;
+            delete saveData.updated_at;
+
+            const result = await dbService.upsertPatientProfile(saveData);
+            if (result.success) {
+                setHasChanges(false);
+                setSaveMessage('✅ Saved');
+                setTimeout(() => setSaveMessage(''), 2000);
+            } else {
+                setSaveMessage('❌ ' + result.message);
+            }
+        } catch (err: any) {
+            setSaveMessage('❌ Error: ' + err.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    // Array helpers
+    const addToArray = (field: keyof PatientProfile, value: string) => {
+        if (!value.trim() || !profile) return;
+        const current = (profile[field] as string[]) || [];
+        if (!current.includes(value.trim())) {
+            updateField(field, [...current, value.trim()]);
+        }
+    };
+
+    const removeFromArray = (field: keyof PatientProfile, value: string) => {
+        if (!profile) return;
+        const current = (profile[field] as string[]) || [];
+        updateField(field, current.filter(v => v !== value));
+    };
+
+    // BMI calculation
+    const bmi = profile?.height_cm && profile?.weight_kg
+        ? (profile.weight_kg / ((profile.height_cm / 100) ** 2)).toFixed(1)
+        : null;
+
+    const bmiCategory = bmi
+        ? parseFloat(bmi) < 18.5 ? 'Underweight'
+            : parseFloat(bmi) < 25 ? 'Normal'
+                : parseFloat(bmi) < 30 ? 'Overweight'
+                    : 'Obese'
+        : '';
+
+    const bmiColor = bmi
+        ? parseFloat(bmi) < 18.5 ? 'text-blue-600'
+            : parseFloat(bmi) < 25 ? 'text-green-600'
+                : parseFloat(bmi) < 30 ? 'text-amber-600'
+                    : 'text-red-600'
+        : '';
+
+    // Age calculation
+    const age = profile?.date_of_birth
+        ? Math.floor((Date.now() - new Date(profile.date_of_birth).getTime()) / (365.25 * 24 * 60 * 60 * 1000))
+        : null;
+
+    const drugAllergyCount = profile?.drug_allergies?.length || 0;
+
+    if (!patientId) return null;
+
+    const TABS = [
+        { id: 'demographics', label: 'Demographics', icon: UserIcon },
+        { id: 'vitals', label: 'Vitals', icon: Heart },
+        { id: 'medical', label: 'Medical Hx', icon: Stethoscope },
+        { id: 'allergies', label: 'Allergies', icon: ShieldAlert },
+        { id: 'family', label: 'Family & Social', icon: Baby },
+        { id: 'insurance', label: 'Insurance', icon: CreditCard },
+        { id: 'notes', label: 'Notes', icon: FileText },
+    ];
+
+    // Shared field input component
+    const FieldInput = ({ label, field, type = 'text', placeholder = '', icon: Icon }: {
+        label: string; field: keyof PatientProfile; type?: string; placeholder?: string; icon?: any;
+    }) => (
+        <div>
+            <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1 flex items-center gap-1">
+                {Icon && <Icon size={10} />} {label}
+            </label>
+            {isReadonly ? (
+                <div className="px-3 py-1.5 text-xs border border-slate-100 rounded-lg bg-slate-50 text-slate-700 min-h-[30px]">
+                    {(profile?.[field] as string) || <span className="text-slate-400 italic">—</span>}
+                </div>
+            ) : (
+                <input
+                    type={type}
+                    value={(profile?.[field] as string) || ''}
+                    onChange={(e) => updateField(field, e.target.value)}
+                    placeholder={placeholder}
+                    className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-medical-400 bg-white hover:border-slate-300 transition-all"
+                />
+            )}
+        </div>
+    );
+
+    const SelectInput = ({ label, field, options, icon: Icon }: {
+        label: string; field: keyof PatientProfile; options: { value: string; label: string }[]; icon?: any;
+    }) => {
+        const currentValue = (profile?.[field] as string) || '';
+        const displayLabel = options.find(o => o.value === currentValue)?.label || currentValue;
+        return (
+            <div>
+                <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1 flex items-center gap-1">
+                    {Icon && <Icon size={10} />} {label}
+                </label>
+                {isReadonly ? (
+                    <div className="px-3 py-1.5 text-xs border border-slate-100 rounded-lg bg-slate-50 text-slate-700 min-h-[30px]">
+                        {displayLabel || <span className="text-slate-400 italic">—</span>}
+                    </div>
+                ) : (
+                    <select
+                        value={currentValue}
+                        onChange={(e) => updateField(field, e.target.value || null)}
+                        className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-medical-400 bg-white hover:border-slate-300 transition-all"
+                    >
+                        <option value="">Not set</option>
+                        {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                )}
+            </div>
+        );
+    };
+
+    const TextAreaInput = ({ label, field, placeholder = '', rows = 2 }: {
+        label: string; field: keyof PatientProfile; placeholder?: string; rows?: number;
+    }) => (
+        <div>
+            <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">{label}</label>
+            {isReadonly ? (
+                <div className="px-3 py-1.5 text-xs border border-slate-100 rounded-lg bg-slate-50 text-slate-700 min-h-[30px] whitespace-pre-wrap">
+                    {(profile?.[field] as string) || <span className="text-slate-400 italic">—</span>}
+                </div>
+            ) : (
+                <textarea
+                    value={(profile?.[field] as string) || ''}
+                    onChange={(e) => updateField(field, e.target.value)}
+                    placeholder={placeholder}
+                    rows={rows}
+                    className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-medical-400 bg-white hover:border-slate-300 transition-all resize-none"
+                />
+            )}
+        </div>
+    );
+
+    // Chip array component
+    const ChipArray = ({ field, color = 'blue', presets, showPresetState, setShowPresetState, inputValue, setInputValue }: {
+        field: keyof PatientProfile; color?: string; presets?: string[];
+        showPresetState?: boolean; setShowPresetState?: (v: boolean) => void;
+        inputValue: string; setInputValue: (v: string) => void;
+    }) => {
+        const items = (profile?.[field] as string[]) || [];
+        return (
+            <div>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                    {items.map((item, idx) => (
+                        <span key={idx} className={`inline-flex items-center gap-1 px-2.5 py-1 bg-${color}-50 border border-${color}-200 rounded-full text-xs font-medium text-${color}-700`}>
+                            {item}
+                            {!isReadonly && (
+                                <button type="button" onClick={() => removeFromArray(field, item)} className={`text-${color}-400 hover:text-red-500 transition-colors`}>
+                                    <X size={10} />
+                                </button>
+                            )}
+                        </span>
+                    ))}
+                    {items.length === 0 && <span className="text-xs text-slate-400 italic">None added</span>}
+                </div>
+                {!isReadonly && (
+                    <>
+                        <div className="flex items-center gap-2">
+                            <input
+                                type="text"
+                                value={inputValue}
+                                onChange={(e) => setInputValue(e.target.value)}
+                                placeholder="Type and press Enter..."
+                                className="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-medical-400 bg-white"
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        addToArray(field, inputValue);
+                                        setInputValue('');
+                                    }
+                                }}
+                            />
+                            {presets && setShowPresetState && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPresetState(!showPresetState)}
+                                    className="px-2 py-1.5 text-[10px] text-slate-500 hover:text-medical-600 border border-slate-200 rounded-lg hover:border-medical-300 transition-all"
+                                >
+                                    Presets
+                                </button>
+                            )}
+                        </div>
+                        {showPresetState && presets && (
+                            <div className="mt-2 flex flex-wrap gap-1.5 p-2 bg-slate-50 border border-slate-200 rounded-lg max-h-32 overflow-y-auto">
+                                {presets.filter(p => !items.includes(p)).map((preset) => (
+                                    <button
+                                        key={preset}
+                                        type="button"
+                                        onClick={() => { addToArray(field, preset); }}
+                                        className={`px-2 py-0.5 bg-white border border-${color}-200 rounded-full text-[10px] font-medium text-${color}-600 hover:bg-${color}-50 hover:border-${color}-400 transition-all flex items-center gap-0.5`}
+                                    >
+                                        <Plus size={8} /> {preset}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+        );
+    };
+
+    return (
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden transition-all duration-300">
+            {/* ── Header Bar ──────────────────────────────────────────────────── */}
+            <button
+                type="button"
+                onClick={() => setIsExpanded(v => !v)}
+                className="w-full flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-indigo-50 to-violet-50 hover:from-indigo-100 hover:to-violet-100 transition-all"
+            >
+                {isExpanded ? <ChevronDown size={16} className="text-indigo-500" /> : <ChevronRight size={16} className="text-indigo-500" />}
+
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                    <div className="w-8 h-8 bg-indigo-500 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0">
+                        {(profile?.full_name || patientName || '?')[0]?.toUpperCase()}
+                    </div>
+                    <div className="text-left min-w-0">
+                        <div className="text-sm font-semibold text-slate-800 truncate">
+                            {profile?.full_name || patientName || `Patient #${patientId}`}
+                            {age !== null && <span className="ml-2 text-[10px] font-normal text-slate-500">{age}y</span>}
+                            {profile?.gender && <span className="ml-1 text-[10px] font-normal text-slate-500">• {profile.gender === 'male' ? 'M' : profile.gender === 'female' ? 'F' : 'O'}</span>}
+                        </div>
+                        <div className="text-[10px] text-slate-500">Patient Medical Profile</div>
+                    </div>
+                </div>
+
+                {/* Quick badges */}
+                <div className="flex items-center gap-2 shrink-0">
+                    {profile?.blood_type && (
+                        <span className="px-2 py-0.5 bg-red-50 border border-red-200 rounded-full text-[10px] font-bold text-red-600 flex items-center gap-1">
+                            <Droplet size={8} /> {profile.blood_type}
+                        </span>
+                    )}
+                    {drugAllergyCount > 0 && (
+                        <span className="px-2 py-0.5 bg-red-100 border border-red-300 rounded-full text-[10px] font-bold text-red-700 flex items-center gap-1 animate-pulse">
+                            <AlertTriangle size={8} /> {drugAllergyCount} Allergy
+                        </span>
+                    )}
+                    {(profile?.chronic_diseases?.length || 0) > 0 && (
+                        <span className="px-2 py-0.5 bg-amber-50 border border-amber-200 rounded-full text-[10px] font-bold text-amber-700 flex items-center gap-1">
+                            <Heart size={8} /> {profile!.chronic_diseases!.length} Chronic
+                        </span>
+                    )}
+                    {bmi && (
+                        <span className={`px-2 py-0.5 bg-slate-50 border border-slate-200 rounded-full text-[10px] font-bold ${bmiColor}`}>
+                            BMI {bmi}
+                        </span>
+                    )}
+                    {loading && <Loader2 size={14} className="animate-spin text-indigo-400" />}
+                </div>
+            </button>
+
+            {/* ── Drug Allergy Alert ──────────────────────────────────────────── */}
+            {drugAllergyCount > 0 && isExpanded && (
+                <div className="px-4 py-2 bg-red-50 border-b border-red-200 flex items-center gap-2">
+                    <AlertTriangle size={14} className="text-red-600 shrink-0" />
+                    <span className="text-xs font-semibold text-red-700">Drug Allergies:</span>
+                    <div className="flex flex-wrap gap-1">
+                        {profile!.drug_allergies!.map((a, i) => (
+                            <span key={i} className="px-2 py-0.5 bg-red-100 border border-red-300 rounded-full text-[10px] font-bold text-red-800">{a}</span>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* ── Expanded Content ────────────────────────────────────────────── */}
+            {isExpanded && (
+                <div className="animate-in fade-in slide-in-from-top-2 duration-200">
+                    {/* Tab Bar */}
+                    <div className="flex border-b border-slate-200 overflow-x-auto scrollbar-hide bg-slate-50">
+                        {TABS.map(tab => (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => setActiveTab(tab.id)}
+                                className={`flex items-center gap-1.5 px-4 py-2.5 text-[11px] font-semibold whitespace-nowrap transition-all border-b-2 ${activeTab === tab.id
+                                    ? 'border-indigo-500 text-indigo-700 bg-white'
+                                    : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100'
+                                    }`}
+                            >
+                                <tab.icon size={12} />
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* Tab Content */}
+                    <div className="p-4 space-y-4 max-h-[500px] overflow-y-auto">
+
+                        {/* ── Demographics Tab ───────────────────────────────────────── */}
+                        {activeTab === 'demographics' && (
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                <FieldInput label="Full Name" field="full_name" placeholder="Patient full name" icon={UserIcon} />
+                                <FieldInput label="Date of Birth" field="date_of_birth" type="date" />
+                                <SelectInput label="Gender" field="gender" options={[
+                                    { value: 'male', label: 'Male' },
+                                    { value: 'female', label: 'Female' },
+                                    { value: 'other', label: 'Other' }
+                                ]} />
+                                <FieldInput label="National ID" field="national_id" placeholder="National ID number" icon={Shield} />
+                                <FieldInput label="Phone (Primary)" field="phone_primary" placeholder="01xxxxxxxxx" icon={Phone} />
+                                <FieldInput label="Phone (Secondary)" field="phone_secondary" placeholder="Alt phone" icon={Phone} />
+                                <FieldInput label="Address" field="address" placeholder="City / area" icon={MapPin} />
+                                <FieldInput label="Occupation" field="occupation" placeholder="Job / work" icon={Briefcase} />
+                                <SelectInput label="Marital Status" field="marital_status" options={[
+                                    { value: 'single', label: 'Single' },
+                                    { value: 'married', label: 'Married' },
+                                    { value: 'divorced', label: 'Divorced' },
+                                    { value: 'widowed', label: 'Widowed' }
+                                ]} />
+                                <SelectInput label="Blood Type" field="blood_type" icon={Droplet} options={[
+                                    { value: 'A+', label: 'A+' }, { value: 'A-', label: 'A-' },
+                                    { value: 'B+', label: 'B+' }, { value: 'B-', label: 'B-' },
+                                    { value: 'AB+', label: 'AB+' }, { value: 'AB-', label: 'AB-' },
+                                    { value: 'O+', label: 'O+' }, { value: 'O-', label: 'O-' },
+                                ]} />
+                            </div>
+                        )}
+
+                        {/* ── Vitals Tab ─────────────────────────────────────────────── */}
+                        {activeTab === 'vitals' && (
+                            <div>
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
+                                    <FieldInput label="Height (cm)" field="height_cm" type="number" placeholder="170" icon={Ruler} />
+                                    <FieldInput label="Weight (kg)" field="weight_kg" type="number" placeholder="70" icon={Weight} />
+                                    <div>
+                                        <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">BMI (auto)</label>
+                                        <div className={`px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 ${bmiColor} font-bold`}>
+                                            {bmi ? `${bmi} — ${bmiCategory}` : '—'}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* ── Medical History Tab ────────────────────────────────────── */}
+                        {activeTab === 'medical' && (
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1">
+                                        <Heart size={10} /> Chronic Diseases
+                                    </label>
+                                    <ChipArray
+                                        field="chronic_diseases"
+                                        color="amber"
+                                        presets={CHRONIC_PRESETS}
+                                        showPresetState={showChronicPresets}
+                                        setShowPresetState={setShowChronicPresets}
+                                        inputValue={newChronicInput}
+                                        setInputValue={setNewChronicInput}
+                                    />
+                                </div>
+                                <TextAreaInput label="Surgical History" field="surgical_history" placeholder="Previous surgeries..." />
+                                <TextAreaInput label="Past Hospitalizations" field="past_hospitalizations" placeholder="Major admissions..." />
+                            </div>
+                        )}
+
+                        {/* ── Allergies Tab ──────────────────────────────────────────── */}
+                        {activeTab === 'allergies' && (
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-[10px] font-semibold text-red-500 uppercase tracking-wider mb-2 flex items-center gap-1">
+                                        <ShieldAlert size={10} /> Drug Allergies (CRITICAL)
+                                    </label>
+                                    <ChipArray
+                                        field="drug_allergies"
+                                        color="red"
+                                        presets={COMMON_DRUG_ALLERGIES}
+                                        showPresetState={showAllergyPresets}
+                                        setShowPresetState={setShowAllergyPresets}
+                                        inputValue={newDrugAllergyInput}
+                                        setInputValue={setNewDrugAllergyInput}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Food Allergies</label>
+                                    <ChipArray
+                                        field="food_allergies"
+                                        color="orange"
+                                        inputValue={newFoodAllergyInput}
+                                        setInputValue={setNewFoodAllergyInput}
+                                    />
+                                </div>
+                                <TextAreaInput label="Other Allergies" field="other_allergies" placeholder="Latex, contrast dye, etc." />
+                            </div>
+                        )}
+
+                        {/* ── Family & Social Tab ────────────────────────────────────── */}
+                        {activeTab === 'family' && (
+                            <div className="space-y-4">
+                                <TextAreaInput label="Family History" field="family_history" placeholder="Hereditary conditions (DM, HTN, cancer...)" rows={3} />
+                                <div className="grid grid-cols-2 gap-3">
+                                    <SelectInput label="Smoking Status" field="smoking_status" icon={Cigarette} options={[
+                                        { value: 'never', label: 'Never' },
+                                        { value: 'former', label: 'Former' },
+                                        { value: 'current', label: 'Current' },
+                                    ]} />
+                                    <SelectInput label="Alcohol Use" field="alcohol_use" icon={Wine} options={[
+                                        { value: 'none', label: 'None' },
+                                        { value: 'social', label: 'Social' },
+                                        { value: 'regular', label: 'Regular' },
+                                    ]} />
+                                </div>
+                                <TextAreaInput label="Special Habits" field="special_habits" placeholder="Other relevant habits..." />
+                            </div>
+                        )}
+
+                        {/* ── Insurance Tab ──────────────────────────────────────────── */}
+                        {activeTab === 'insurance' && (
+                            <div className="grid grid-cols-2 gap-3">
+                                <FieldInput label="Insurance Provider" field="insurance_provider" placeholder="Company name" icon={Building2} />
+                                <FieldInput label="Insurance / Policy ID" field="insurance_id" placeholder="Policy number" icon={CreditCard} />
+                                <FieldInput label="Emergency Contact Name" field="emergency_contact_name" placeholder="Contact name" icon={UserIcon} />
+                                <FieldInput label="Emergency Contact Phone" field="emergency_contact_phone" placeholder="01xxxxxxxxx" icon={Phone} />
+                            </div>
+                        )}
+
+                        {/* ── Notes Tab ──────────────────────────────────────────────── */}
+                        {activeTab === 'notes' && (
+                            <TextAreaInput label="Doctor Notes (Persistent)" field="doctor_notes" placeholder="General notes about this patient..." rows={5} />
+                        )}
+                    </div>
+
+                    {/* ── Save Bar ─────────────────────────────────────────────────── */}
+                    {!isReadonly && (
+                        <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-t border-slate-200">
+                            <div className="flex items-center gap-2 text-xs">
+                                {saveMessage && <span className="text-xs font-medium">{saveMessage}</span>}
+                                {hasChanges && !saveMessage && <span className="text-amber-600 font-medium">● Unsaved changes</span>}
+                                {!hasChanges && !saveMessage && profile?.updated_at && (
+                                    <span className="text-slate-400">Last updated: {new Date(profile.updated_at).toLocaleDateString()}</span>
+                                )}
+                            </div>
+                            <button
+                                type="button"
+                                onClick={handleSave}
+                                disabled={saving || !hasChanges}
+                                className="flex items-center gap-1.5 px-4 py-1.5 bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-semibold rounded-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm hover:shadow"
+                            >
+                                {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
+                                {saving ? 'Saving...' : 'Save Profile'}
+                            </button>
+                        </div>
+                    )}
+                    {isReadonly && profile?.updated_at && (
+                        <div className="px-4 py-2 bg-slate-50 border-t border-slate-200">
+                            <span className="text-xs text-slate-400">Last updated: {new Date(profile.updated_at).toLocaleDateString()}</span>
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+};

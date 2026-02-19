@@ -781,6 +781,45 @@ export const dbService = {
       console.error("RPC Delete Custom Instruction Error:", error);
       return { success: false, message: error.message };
     }
+  },
+
+  // ── Patient Profiles ──────────────────────────────────────────────────
+
+  /**
+   * Get patient profile for a given patient_id (scoped to current doctor).
+   */
+  getPatientProfile: async (patientId: number | string, doctorId?: string): Promise<any> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { found: false };
+    try {
+      const { data, error } = await supabase.rpc('get_patient_profile', {
+        p_patient_id: typeof patientId === 'string' ? parseInt(patientId, 10) : patientId,
+        p_doctor_id: doctorId || null
+      });
+      if (error) throw error;
+      return data || { found: false };
+    } catch (error) {
+      console.error("RPC Get Patient Profile Error:", error);
+      return { found: false };
+    }
+  },
+
+  /**
+   * Create or update patient profile (upsert).
+   */
+  upsertPatientProfile: async (profileData: Record<string, any>): Promise<{ success: boolean; id?: string; message: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, message: 'Supabase not initialized' };
+    try {
+      const { data, error } = await supabase.rpc('upsert_patient_profile', {
+        p_data: profileData
+      });
+      if (error) throw error;
+      return data;
+    } catch (error: any) {
+      console.error("RPC Upsert Patient Profile Error:", error);
+      return { success: false, message: error.message };
+    }
   }
 };
 

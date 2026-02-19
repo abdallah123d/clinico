@@ -5,6 +5,7 @@ import {
     Building2, DollarSign, Users, Search, Calendar, Loader2,
     TrendingUp, Phone, Hash, ChevronDown
 } from 'lucide-react';
+import { PatientProfilePanel } from './PatientProfilePanel';
 
 interface HeadDashboardProps {
     user: User;
@@ -30,6 +31,8 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
     const [searchResults, setSearchResults] = useState<any[]>([]);
     const [searching, setSearching] = useState(false);
     const [expandedRecord, setExpandedRecord] = useState<number | null>(null);
+    const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
+    const [selectedPatientName, setSelectedPatientName] = useState<string>('');
 
     // Update selectedClinicId when activeClinicId from header changes
     useEffect(() => {
@@ -242,7 +245,11 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
                                     <div key={record.id || idx} className="border border-slate-700 rounded-lg overflow-hidden">
                                         {/* Collapsed Row */}
                                         <button
-                                            onClick={() => setExpandedRecord(expandedRecord === idx ? null : idx)}
+                                            onClick={() => {
+                                                setExpandedRecord(expandedRecord === idx ? null : idx);
+                                                setSelectedPatientId(record.patientId?.toString() || null);
+                                                setSelectedPatientName(record.patientName || '');
+                                            }}
                                             className="w-full flex items-center justify-between p-3 hover:bg-slate-700/50 transition-colors text-left bg-slate-800"
                                         >
                                             <div className="flex items-center gap-3">
@@ -299,6 +306,19 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
                                 <p className="text-sm">Searching...</p>
                             </div>
                         ) : null}
+
+                        {/* Patient Profile Panel (Read-only for Head) */}
+                        {selectedPatientId && (
+                            <div className="mt-6">
+                                <PatientProfilePanel
+                                    patientId={selectedPatientId}
+                                    patientName={selectedPatientName}
+                                    clinicId={selectedClinicId}
+                                    mode="readonly"
+                                    doctorId={selectedClinic?.doctorId}
+                                />
+                            </div>
+                        )}
                     </div>
                 </>
             )}

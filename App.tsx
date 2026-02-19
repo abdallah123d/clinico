@@ -16,6 +16,7 @@ import { generateTempId, formatPhoneForDisplay, formatPhoneForDB, isValidEgyptPh
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { LoginScreen } from './components/LoginScreen';
 import { DoctorClinicPanel } from './components/DoctorClinicPanel';
+import { PatientProfilePanel } from './components/PatientProfilePanel';
 
 const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
@@ -528,6 +529,16 @@ const App: React.FC = () => {
 
         {/* Center & Right: Template (Spans 2 columns) */}
         <div className="lg:col-span-2 space-y-6">
+
+          {/* Patient Medical Profile (shows when a patient is selected) */}
+          {isDraftFilled && patientIdInput && (
+            <PatientProfilePanel
+              patientId={patientIdInput}
+              patientName={patientName}
+              phoneNumber={phoneNumber}
+              clinicId={activeClinicId}
+            />
+          )}
 
           <ConsultationForm
             patientId={patientIdInput}
