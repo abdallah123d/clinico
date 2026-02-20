@@ -206,10 +206,28 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
         return;
       }
 
-      const result = typeof data === 'string' ? JSON.parse(data) : data;
-      if (result.success) {
+      let result;
+      if (typeof data === 'string') {
+        try {
+          // If it's a UUID, JSON.parse will fail. Just use it directly.
+          if (data.includes('-') && data.length === 36) {
+            result = { success: true, invoice_id: data };
+          } else {
+            result = JSON.parse(data);
+          }
+        } catch (parseError) {
+          // If parsing fails but we have a string, assume it's the ID.
+          result = { success: true, invoice_id: data };
+        }
+      } else {
+        result = data;
+      }
+
+      if (result && result.success !== false) {
+        // If success is undefined but we have an ID, or success is true
+        const finalId = result.invoice_id || result.id || (typeof data === 'string' ? data : undefined);
         setActiveInvoice({
-          id: result.invoice_id,
+          id: finalId,
           patient_id: typeof apt.patientId === 'string' ? parseInt(apt.patientId) : apt.patientId,
           patient_name: apt.name,
           patient_phone: apt.phoneNumber,
