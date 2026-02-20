@@ -82,6 +82,13 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
       const currentClinic = user.clinics?.find(c => c.id === clinicId);
       const targetDoctorId = currentClinic?.doctorId || user.id;
 
+      let safeTime = editForm.time;
+      // Convert DD/MM/YYYY to YYYY-MM-DD so PostgreSQL accepts it regardless of DateStyle setting
+      const match = safeTime.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(.*)/);
+      if (match) {
+        safeTime = `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}${match[4]}`;
+      }
+
       await dbService.sendReceptionistAction({
         action: 'edit',
         appointmentId: editingApt.id,
@@ -91,7 +98,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
         clinicId: clinicId,
         changes: {
           name: editForm.name,
-          time: editForm.time,
+          time: safeTime,
           phoneNumber: editForm.phoneNumber,
           status: editForm.status,
           moneyPaid: editForm.moneyPaid
