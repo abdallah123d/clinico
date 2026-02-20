@@ -235,29 +235,29 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
       {/* Left Column: Schedule Management */}
       <div className="lg:col-span-2 space-y-6">
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+          <div className="p-4 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-50">
             <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
               <Calendar className="text-purple-600" />
               Manage Daily Schedule
             </h2>
-            <div className="flex gap-2 items-center">
+            <div className="flex flex-wrap gap-2 items-center w-full sm:w-auto">
               <input
                 type="date"
                 value={selectedDate.toISOString().split('T')[0]}
                 onChange={(e) => onDateChange(new Date(e.target.value))}
-                className="px-3 py-1.5 border border-slate-200 rounded-lg text-sm text-slate-600 focus:ring-2 focus:ring-purple-500 outline-none"
+                className="w-full sm:w-auto px-3 py-1.5 border border-slate-200 rounded-lg text-sm text-slate-600 focus:ring-2 focus:ring-purple-500 outline-none"
               />
               <button
                 onClick={() => setShowAddModal(true)}
-                className="px-3 py-1.5 bg-purple-600 text-white text-sm rounded-lg hover:bg-purple-700 flex items-center gap-1 shadow-sm transition-colors"
+                className="flex-1 sm:flex-none px-3 py-1.5 bg-purple-600 text-white text-sm rounded-lg hover:bg-purple-700 flex items-center justify-center gap-1 shadow-sm transition-colors"
               >
                 <Plus size={16} />
-                Add Appointment
+                Add
               </button>
               <button
                 onClick={onRefreshAppointments}
                 disabled={isLoading}
-                className="px-3 py-1.5 text-sm flex items-center gap-1 text-slate-500 hover:text-purple-600 border border-slate-200 rounded-lg hover:bg-white transition-colors"
+                className="flex-1 sm:flex-none px-3 py-1.5 text-sm flex items-center justify-center gap-1 text-slate-500 hover:text-purple-600 border border-slate-200 rounded-lg hover:bg-white transition-colors"
               >
                 <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
                 Refresh

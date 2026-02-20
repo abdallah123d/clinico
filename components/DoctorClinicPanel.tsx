@@ -9,7 +9,8 @@ interface DoctorClinicPanelProps {
 }
 
 export const DoctorClinicPanel: React.FC<DoctorClinicPanelProps> = ({ user, activeClinicId, onClinicChange }) => {
-    if (!user || user.role !== 'doctor' || !user.clinics || user.clinics.length === 0) {
+    // Also allow receptionist
+    if (!user || (user.role !== 'doctor' && user.role !== 'receptionist') || !user.clinics || user.clinics.length === 0) {
         return null;
     }
 

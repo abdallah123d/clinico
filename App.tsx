@@ -434,6 +434,7 @@ const App: React.FC = () => {
           isOnline={isOnline}
           onManualSync={syncOfflineData}
         />
+        <DoctorClinicPanel user={user} activeClinicId={activeClinicId} onClinicChange={handleClinicChange} />
         <ReceptionistDashboard
           user={user}
           appointments={appointments}
