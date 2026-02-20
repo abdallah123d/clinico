@@ -7,6 +7,7 @@ export interface Clinic {
   doctorId: string;
   activeDays?: string[];
   location?: string;
+  clinicType?: string;
 }
 
 export interface User {

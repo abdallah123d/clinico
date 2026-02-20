@@ -525,7 +525,7 @@ export const dbService = {
   /**
    * Create a new clinic.
    */
-  createClinic: async (name: string, address?: string, phone?: string, location?: string, activeDays?: string[]): Promise<{ success: boolean; clinic_id?: string; message: string }> => {
+  createClinic: async (name: string, address?: string, phone?: string, location?: string, activeDays?: string[], clinicType?: string): Promise<{ success: boolean; clinic_id?: string; message: string }> => {
     const supabase = getSupabaseClient();
     if (!supabase) return { success: false, message: 'Supabase not initialized' };
 
@@ -535,7 +535,8 @@ export const dbService = {
         p_address: address || null,
         p_phone: phone || null,
         p_location: location || null,
-        p_active_days: activeDays || null
+        p_active_days: activeDays || null,
+        p_clinic_type: clinicType || null
       });
       if (error) throw error;
       return data;

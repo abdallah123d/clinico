@@ -24,6 +24,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
   const [historyUrl, setHistoryUrl] = useState('');
   const [saveUrl, setSaveUrl] = useState('');
   const [receptionUrl, setReceptionUrl] = useState('');
+  const [reservationUrl, setReservationUrl] = useState('');
   const [photosUrl, setPhotosUrl] = useState('');
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
 
@@ -41,6 +42,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
   const [newClinicPhone, setNewClinicPhone] = useState('');
   const [newClinicLocation, setNewClinicLocation] = useState('');
   const [newClinicDays, setNewClinicDays] = useState<string[]>([]);
+  const [newClinicType, setNewClinicType] = useState('');
   const [creatingClinic, setCreatingClinic] = useState(false);
 
   // Assign Receptionist State
@@ -69,6 +71,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
     setHistoryUrl(sbConfig.historyUrl || '');
     setSaveUrl(sbConfig.saveUrl || '');
     setReceptionUrl(sbConfig.receptionUrl || '');
+    setReservationUrl(sbConfig.reservationUrl || '');
     setPhotosUrl(sbConfig.photosUrl || '');
 
     // Fetch Doctor Name
@@ -151,7 +154,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
     if (!newClinicName.trim()) return;
     setCreatingClinic(true);
     try {
-      const result = await dbService.createClinic(newClinicName.trim(), newClinicAddress.trim() || undefined, newClinicPhone.trim() || undefined, newClinicLocation.trim() || undefined, newClinicDays.length > 0 ? newClinicDays : undefined);
+      const result = await dbService.createClinic(newClinicName.trim(), newClinicAddress.trim() || undefined, newClinicPhone.trim() || undefined, newClinicLocation.trim() || undefined, newClinicDays.length > 0 ? newClinicDays : undefined, newClinicType.trim() || undefined);
       if (result.success) {
         alert(`Clinic "${newClinicName}" created successfully!`);
         setNewClinicName('');
@@ -159,6 +162,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
         setNewClinicPhone('');
         setNewClinicLocation('');
         setNewClinicDays([]);
+        setNewClinicType('');
         setShowCreateClinic(false);
         fetchClinics();
       } else {
@@ -252,6 +256,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
       history: historyUrl,
       save: saveUrl,
       reception: receptionUrl,
+      reservation: reservationUrl,
       photos: photosUrl
     });
 
@@ -330,9 +335,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
               {/* Current Tier Badge */}
               <div className="flex items-center gap-3 mb-4">
                 <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${tierData.tier_id === 'enterprise' ? 'bg-amber-200 text-amber-900' :
-                    tierData.tier_id === 'professional' ? 'bg-blue-200 text-blue-900' :
-                      tierData.tier_id === 'basic' ? 'bg-emerald-200 text-emerald-900' :
-                        'bg-slate-200 text-slate-700'
+                  tierData.tier_id === 'professional' ? 'bg-blue-200 text-blue-900' :
+                    tierData.tier_id === 'basic' ? 'bg-emerald-200 text-emerald-900' :
+                      'bg-slate-200 text-slate-700'
                   }`}>
                   <Zap size={10} className="inline mr-1" />
                   {tierData.tier_name}
@@ -439,6 +444,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
                   />
                 </div>
                 <div>
+                  <label className="block text-xs font-semibold text-emerald-700 mb-1">Clinic Type / Specialty *</label>
+                  <input
+                    className="w-full p-2 border border-emerald-200 rounded text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                    placeholder="e.g. Dermatology, Cardiology, General"
+                    value={newClinicType}
+                    onChange={(e) => setNewClinicType(e.target.value)}
+                  />
+                  <p className="text-[10px] text-emerald-600 mt-1">Used for patient reservation matching</p>
+                </div>
+                <div>
                   <label className="block text-xs font-semibold text-emerald-700 mb-2 flex items-center gap-1">
                     <CalendarDays size={12} /> Active Days
                   </label>
@@ -466,7 +481,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
                   >Cancel</button>
                   <button
                     onClick={handleCreateClinic}
-                    disabled={creatingClinic || !newClinicName.trim()}
+                    disabled={creatingClinic || !newClinicName.trim() || !newClinicType.trim()}
                     className="px-4 py-1.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50 text-xs font-medium transition-colors flex items-center gap-1"
                   >
                     {creatingClinic ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
@@ -487,7 +502,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
                   <div key={clinic.id} className="bg-white p-3 rounded-lg border border-emerald-100">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="text-sm font-semibold text-slate-800">{clinic.name}</p>
+                        <p className="text-sm font-semibold text-slate-800">{clinic.name}
+                          {(clinic as any).clinic_type && (
+                            <span className="ml-2 text-[10px] px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded-full font-medium">{(clinic as any).clinic_type}</span>
+                          )}
+                        </p>
                         <div className="flex items-center gap-3 mt-0.5">
                           {clinic.address && (
                             <span className="text-xs text-slate-500">{clinic.address}</span>
@@ -746,6 +765,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
                   value={receptionUrl}
                   onChange={(e) => setReceptionUrl(e.target.value)}
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Patient Reservation Webhook URL</label>
+                <input
+                  className="w-full p-2 border border-slate-200 rounded text-sm bg-white"
+                  placeholder="https://... (receives patient form data)"
+                  value={reservationUrl}
+                  onChange={(e) => setReservationUrl(e.target.value)}
+                />
+                <p className="text-[10px] text-slate-500 mt-1">Endpoint that receives patient reservation form submissions (name, phone, doctor, clinic type)</p>
               </div>
 
               <div>

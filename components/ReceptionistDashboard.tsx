@@ -187,6 +187,21 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
       const currentClinic = user.clinics?.find(c => c.id === clinicId);
       const doctorId = currentClinic?.doctorId || user.id;
 
+      let medicationsStr = 'Please add medications';
+      let instructionsStr = '';
+
+      try {
+        const records = await dbService.getRecordsByPatientId(apt.patientId, doctorId);
+        if (records && records.length > 0) {
+          // Sort to get the latest record
+          const latestRecord = records.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+          medicationsStr = latestRecord.medications || medicationsStr;
+          instructionsStr = latestRecord.instructions || instructionsStr;
+        }
+      } catch (err) {
+        console.warn("Could not fetch records for invoice", err);
+      }
+
       const { data, error } = await supabase.rpc('create_prescription_invoice', {
         p_encounter_id: null,
         p_doctor_id: doctorId,
@@ -196,8 +211,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
         p_patient_phone: apt.phoneNumber,
         p_doctor_name: null,
         p_clinic_name: currentClinic?.name || null,
-        p_medications: 'Please add medications',
-        p_instructions: '',
+        p_medications: medicationsStr,
+        p_instructions: instructionsStr,
         p_diagnosis: ''
       });
 
@@ -233,8 +248,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
           patient_phone: apt.phoneNumber,
           doctor_name: '',
           clinic_name: currentClinic?.name || '',
-          medications: 'Please add medications',
-          instructions: '',
+          medications: medicationsStr,
+          instructions: instructionsStr,
           diagnosis: '',
           invoice_date: new Date().toISOString(),
           status: 'preview'
