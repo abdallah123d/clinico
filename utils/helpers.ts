@@ -26,6 +26,25 @@ export const formatPhoneForDB = (displayPhone: string) => {
   return `20${clean}@c.us`;
 };
 
+// Helper: Format Display phone (01xxxxxxxxx) to WhatsApp wa.me Link (201xxxxxxxxx)
+export const formatPhoneForWA = (displayPhone: string) => {
+  if (!displayPhone) return '';
+  let clean = displayPhone.replace(/\D/g, '');
+  if (clean.startsWith('0')) {
+    clean = clean.substring(1); // Remove leading 0
+  }
+  // If we're left with a 10 digit Egyptian number (e.g. 1002124988)
+  if (clean.length === 10 && clean.startsWith('1')) {
+    return `20${clean}`;
+  }
+  // If the user already provided the country code but with out + (e.g. 20100...)
+  if (clean.length === 12 && clean.startsWith('20')) {
+    return clean;
+  }
+  // Fallback
+  return clean;
+};
+
 export const isValidEgyptPhone = (phone: string) => {
   // Simple check: Starts with 01 and is 11 digits long
   return /^01\d{9}$/.test(phone);
@@ -35,13 +54,13 @@ export const isValidEgyptPhone = (phone: string) => {
 
 export const getSupportedMimeType = () => {
   if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') return '';
-  
+
   // Strictly enforce WebM/Opus as requested for AI Transcription
   // This provides the best quality-to-size ratio for Whisper
   if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
     return 'audio/webm;codecs=opus';
   }
-  
+
   // Fallback to standard webm container if the specific codec string isn't fully supported
   // Most modern browsers treating 'audio/webm' usually default to Opus anyway
   if (MediaRecorder.isTypeSupported('audio/webm')) {
@@ -51,7 +70,7 @@ export const getSupportedMimeType = () => {
   // If WebM is not supported (e.g., some older iOS versions without configuration), 
   // return empty to let the browser choose its native default (usually mp4/aac), 
   // though the user requested strictly WebM/Opus.
-  return ''; 
+  return '';
 };
 
 export const getAudioConstraints = () => ({

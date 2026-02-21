@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Search, Loader2, MessageCircle } from 'lucide-react';
 import { dbService } from '../services/api';
 import { PatientRecord, User } from '../types';
-import { formatPhoneForDisplay } from '../utils/helpers';
+import { formatPhoneForDisplay, formatPhoneForWA } from '../utils/helpers';
 
 interface PatientSearchProps {
   user: User;
@@ -118,7 +118,7 @@ export const PatientSearch: React.FC<PatientSearchProps> = ({ user, onSelectReco
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        const cleanPhone = record.phoneNumber.replace(/\D/g, '');
+                        const cleanPhone = formatPhoneForWA(record.phoneNumber);
                         window.open(`https://wa.me/${cleanPhone}`, '_blank');
                       }}
                       className="p-1 text-green-600 hover:bg-green-50 rounded transition-colors"

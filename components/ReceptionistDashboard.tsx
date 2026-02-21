@@ -8,7 +8,7 @@ import { Calendar, User as UserIcon, Phone, Edit2, RefreshCw, Save, X, Plus, Clo
 import { PatientSearch } from './PatientSearch';
 import { PatientProfilePanel } from './PatientProfilePanel';
 import { PrescriptionPreview } from './PrescriptionPreview';
-import { generateTempId } from '../utils/helpers';
+import { generateTempId, formatPhoneForWA } from '../utils/helpers';
 import { generateWhatsAppMessage, DEFAULT_WHATSAPP_TEMPLATE } from '../utils/whatsapp';
 
 interface ReceptionistDashboardProps {
@@ -223,33 +223,10 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
       const currentClinic = user.clinics?.find(c => c.id === clinicId);
       const doctorId = currentClinic?.doctorId || user.id;
 
-      let medicationsStr = 'Please add medications';
-      let instructionsStr = '';
-
-      try {
-        const records = await dbService.getRecordsByPatientId(apt.patientId, doctorId);
-        if (records && records.length > 0) {
-          // Sort to get the latest record
-          const latestRecord = records.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
-          medicationsStr = latestRecord.medications || medicationsStr;
-          instructionsStr = latestRecord.instructions || instructionsStr;
-        }
-      } catch (err) {
-        console.warn("Could not fetch records for invoice", err);
-      }
-
       const { data, error } = await supabase.rpc('create_prescription_invoice', {
-        p_encounter_id: null,
         p_doctor_id: doctorId,
         p_clinic_id: clinicId || null,
-        p_patient_id: typeof apt.patientId === 'string' ? parseInt(apt.patientId) : apt.patientId,
-        p_patient_name: apt.name,
-        p_patient_phone: apt.phoneNumber,
-        p_doctor_name: null,
-        p_clinic_name: currentClinic?.name || null,
-        p_medications: medicationsStr,
-        p_instructions: instructionsStr,
-        p_diagnosis: ''
+        p_patient_id: typeof apt.patientId === 'string' ? parseInt(apt.patientId) : apt.patientId
       });
 
       if (error) {
@@ -274,22 +251,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
         result = data;
       }
 
-      if (result && result.success !== false) {
-        // If success is undefined but we have an ID, or success is true
-        const finalId = result.invoice_id || result.id || (typeof data === 'string' ? data : undefined);
-        setActiveInvoice({
-          id: finalId,
-          patient_id: typeof apt.patientId === 'string' ? parseInt(apt.patientId) : apt.patientId,
-          patient_name: apt.name,
-          patient_phone: apt.phoneNumber,
-          doctor_name: '',
-          clinic_name: currentClinic?.name || '',
-          medications: medicationsStr,
-          instructions: instructionsStr,
-          diagnosis: '',
-          invoice_date: new Date().toISOString(),
-          status: 'preview'
-        });
+      if (result) {
+        setActiveInvoice(result as unknown as PrescriptionInvoice);
       }
     } catch (e: any) {
       alert(`Error: ${e.message}`);
@@ -388,16 +351,56 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
                             <span>{apt.phoneNumber}</span>
                             {apt.phoneNumber && (
                               <button
-                                onClick={(e) => {
+                                onClick={async (e) => {
                                   e.stopPropagation();
-                                  const cleanPhone = apt.phoneNumber.replace(/\D/g, '');
-                                  const msg = generateWhatsAppMessage(currentClinic?.whatsapp_template || DEFAULT_WHATSAPP_TEMPLATE, {
-                                    doctorName: currentClinic?.name || user.name, // Approximate doctor name
-                                    clinicName: currentClinic?.name,
-                                    date: new Date(apt.fullDateTime || apt.time || selectedDate).toLocaleDateString(),
-                                    patientName: apt.name
-                                  });
-                                  window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+                                  const cleanPhone = formatPhoneForWA(apt.phoneNumber);
+
+                                  const currentDoctorId = currentClinic?.doctorId || user.id;
+                                  let finalMsg = '';
+
+                                  try {
+                                    const supabase = getSupabaseClient();
+                                    if (supabase) {
+                                      const { data, error } = await supabase.rpc('create_prescription_invoice', {
+                                        p_patient_id: typeof apt.patientId === 'string' ? parseInt(apt.patientId) : apt.patientId,
+                                        p_doctor_id: currentDoctorId,
+                                        p_clinic_id: currentClinic?.id || null
+                                      });
+
+                                      if (error) throw error;
+
+                                      if (data) {
+                                        const invoiceData = typeof data === 'string' && data.startsWith('{') ? JSON.parse(data) : data;
+
+                                        finalMsg = generateWhatsAppMessage(currentClinic?.whatsapp_template || DEFAULT_WHATSAPP_TEMPLATE, {
+                                          doctorName: invoiceData.doctor_name,
+                                          clinicName: invoiceData.clinic_name || currentClinic?.name,
+                                          date: new Date().toLocaleDateString(),
+                                          patientName: invoiceData.patient_name || apt.name,
+                                          clinicPhone: currentClinic?.phone,
+                                          clinicAddress: currentClinic?.address,
+                                          medications: invoiceData.medications,
+                                          instructions: invoiceData.instructions,
+                                          diagnosis: invoiceData.diagnosis
+                                        });
+                                      }
+                                    }
+                                  } catch (e) {
+                                    console.warn("Could not generate WhatsApp data via RPC", e);
+                                  }
+
+                                  if (!finalMsg) {
+                                    finalMsg = generateWhatsAppMessage(currentClinic?.whatsapp_template || DEFAULT_WHATSAPP_TEMPLATE, {
+                                      doctorName: 'Doctor',
+                                      clinicName: currentClinic?.name,
+                                      date: new Date().toLocaleDateString(),
+                                      patientName: apt.name,
+                                      clinicPhone: currentClinic?.phone,
+                                      clinicAddress: currentClinic?.address
+                                    });
+                                  }
+
+                                  window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(finalMsg)}`, '_blank');
                                 }}
                                 className="p-1 text-green-600 hover:bg-green-50 rounded transition-colors"
                                 title="Send WhatsApp Message"
@@ -531,6 +534,9 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
                   <span className="font-mono bg-slate-100 px-1 py-0.5 rounded mr-1">&#123;Medications&#125;</span>
                   <span className="font-mono bg-slate-100 px-1 py-0.5 rounded mr-1">&#123;Instructions&#125;</span>
                   <span className="font-mono bg-slate-100 px-1 py-0.5 rounded mr-1">&#123;Diagnosis&#125;</span>
+                  <span className="font-mono bg-slate-100 px-1 py-0.5 rounded mr-1">&#123;ClinicPhone&#125;</span>
+                  <span className="font-mono bg-slate-100 px-1 py-0.5 rounded mr-1">&#123;ClinicAddress&#125;</span>
+                  <span className="font-mono bg-slate-100 px-1 py-0.5 rounded mr-1">&#123;NextVisit&#125;</span>
                 </p>
                 <textarea
                   value={templateText}

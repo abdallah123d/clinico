@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { PatientProfile } from '../types';
 import { dbService } from '../services/api';
+import { formatPhoneForWA } from '../utils/helpers';
 
 // ── Common Chronic Disease Presets ─────────────────────────────────────────
 const CHRONIC_PRESETS = [
@@ -62,7 +63,7 @@ const FieldInput = ({ label, field, type = 'text', placeholder = '', icon: Icon,
                     <button
                         type="button"
                         onClick={() => {
-                            const cleanPhone = (profile[field] as string).replace(/\D/g, '');
+                            const cleanPhone = formatPhoneForWA(profile[field] as string);
                             window.open(`https://wa.me/${cleanPhone}`, '_blank');
                         }}
                         className="absolute right-2 top-1/2 -translate-y-1/2 text-green-600 hover:text-green-700 transition-colors"

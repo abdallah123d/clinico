@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { Appointment, User as AppUser } from '../types';
 import { Calendar, CheckCircle, Clock, XCircle, User, Phone, ChevronRight, Loader2, Search, X, RefreshCw, MessageCircle } from 'lucide-react';
 import { generateWhatsAppMessage, DEFAULT_WHATSAPP_TEMPLATE } from '../utils/whatsapp';
+import { dbService } from '../services/webhookService';
+import { getSupabaseClient } from '../services/supabaseAuth';
+import { formatPhoneForWA } from '../utils/helpers';
 
 interface AppointmentSidebarProps {
   appointments: Appointment[];
@@ -161,22 +164,51 @@ export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = React.memo(
 
                 {apt.phoneNumber && (
                   <button
-                    onClick={(e) => {
+                    onClick={async (e) => {
                       e.stopPropagation();
-                      const cleanPhone = apt.phoneNumber.replace(/\D/g, '');
+                      const cleanPhone = formatPhoneForWA(apt.phoneNumber);
                       let doctorName = user?.name || 'Doctor';
+                      try {
+                        const supabase = getSupabaseClient();
+                        if (supabase && user?.id) {
+                          const { data: profile } = await supabase.from('doctor_display_names').select('display_name').eq('doctor_id', user.id).single();
+                          if (profile && profile.display_name) doctorName = profile.display_name;
+                        }
+                      } catch (e) {
+                        console.warn('Could not fetch doctor display name', e);
+                      }
+
                       let currentClinic;
                       if (user && user.clinics && clinicId) {
                         currentClinic = user.clinics.find(c => c.id === clinicId);
-                        if (currentClinic) doctorName = currentClinic.name || user.name;
                       }
+
+                      // Fetch medications/instructions to pre-fill the WhatsApp template
+                      let fetchedMedications = '';
+                      let fetchedInstructions = '';
+                      try {
+                        const records = await dbService.getRecordsByPatientId(apt.patientId, user.id);
+                        if (records && records.length > 0) {
+                          const latestRecord = records.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+                          fetchedMedications = latestRecord.medications || '';
+                          fetchedInstructions = latestRecord.instructions || '';
+                        }
+                      } catch (err) {
+                        console.warn("Could not fetch records for WhatsApp", err);
+                      }
+
+                      const safeDate = selectedDate ? new Date(selectedDate).toLocaleDateString() : new Date().toLocaleDateString();
 
                       const template = currentClinic?.whatsapp_template || DEFAULT_WHATSAPP_TEMPLATE;
                       const msg = generateWhatsAppMessage(template, {
                         doctorName: doctorName,
                         clinicName: currentClinic?.name,
-                        date: new Date(apt.fullDateTime || apt.time || selectedDate || new Date()).toLocaleDateString(),
-                        patientName: apt.name
+                        date: safeDate,
+                        patientName: apt.name,
+                        clinicPhone: currentClinic?.phone,
+                        clinicAddress: currentClinic?.address,
+                        medications: fetchedMedications,
+                        instructions: fetchedInstructions
                       });
 
                       window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
