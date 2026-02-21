@@ -2,15 +2,17 @@ import React, { useState } from 'react';
 import { FileText, Check, Send, Printer, X, Loader2, Phone, MessageCircle, ExternalLink } from 'lucide-react';
 import { PrescriptionInvoice } from '../types';
 import { getSupabaseClient } from '../services/supabaseAuth';
+import { generateWhatsAppMessage, DEFAULT_WHATSAPP_TEMPLATE } from '../utils/whatsapp';
 
 interface PrescriptionPreviewProps {
     invoice: PrescriptionInvoice;
     onConfirm?: (invoice: PrescriptionInvoice) => void;
     onClose: () => void;
     webhookUrl?: string;
+    whatsappTemplate?: string;
 }
 
-export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({ invoice, onConfirm, onClose, webhookUrl }) => {
+export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({ invoice, onConfirm, onClose, webhookUrl, whatsappTemplate }) => {
     const [confirming, setConfirming] = useState(false);
     const [sending, setSending] = useState(false);
     const [confirmed, setConfirmed] = useState(invoice.status === 'confirmed' || invoice.status === 'sent');
@@ -43,23 +45,18 @@ export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({ invoic
             return;
         }
 
-        // Clean phone number (remove spaces, dashes, etc.)
         const cleanPhone = invoice.patient_phone.replace(/[\s\-\(\)]/g, '');
+        const template = whatsappTemplate || DEFAULT_WHATSAPP_TEMPLATE;
 
-        // Build prescription message
-        const message = [
-            `🏥 *Prescription from ${invoice.doctor_name || 'Doctor'}*`,
-            `📍 ${invoice.clinic_name || ''}`,
-            `📅 ${new Date(invoice.invoice_date).toLocaleDateString()}`,
-            '',
-            `👤 Patient: *${invoice.patient_name || 'N/A'}*`,
-            '',
-            `💊 *Medications:*`,
-            invoice.medications,
-            '',
-            invoice.instructions ? `📋 *Instructions:*\n${invoice.instructions}` : '',
-            invoice.diagnosis ? `🔍 *Diagnosis:* ${invoice.diagnosis}` : '',
-        ].filter(Boolean).join('\n');
+        const message = generateWhatsAppMessage(template, {
+            doctorName: invoice.doctor_name,
+            clinicName: invoice.clinic_name,
+            date: new Date(invoice.invoice_date).toLocaleDateString(),
+            patientName: invoice.patient_name,
+            medications: invoice.medications,
+            instructions: invoice.instructions,
+            diagnosis: invoice.diagnosis
+        });
 
         const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
         window.open(waUrl, '_blank');
@@ -139,8 +136,8 @@ export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({ invoic
                     </h3>
                     <div className="flex items-center gap-2">
                         <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${confirmed ? 'bg-green-100 text-green-700' :
-                                invoice.status === 'sent' ? 'bg-blue-100 text-blue-700' :
-                                    'bg-amber-100 text-amber-700'
+                            invoice.status === 'sent' ? 'bg-blue-100 text-blue-700' :
+                                'bg-amber-100 text-amber-700'
                             }`}>
                             {confirmed ? 'Confirmed' : invoice.status}
                         </span>

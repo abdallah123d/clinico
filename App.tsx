@@ -529,6 +529,9 @@ const App: React.FC = () => {
             onSelectAppointment={handleAppointmentSelect}
             selectedAppointmentId={selectedAppointmentId}
             onRefresh={fetchDailyAppointments}
+            user={user}
+            clinicId={activeClinicId}
+            selectedDate={selectedDate}
           />
 
           <PatientSearch

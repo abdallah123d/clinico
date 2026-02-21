@@ -4,11 +4,12 @@ import { User, Appointment, PrescriptionInvoice } from '../types';
 import { dbService } from '../services/api';
 import { getSupabaseClient } from '../services/supabaseAuth';
 import { getSupabaseConfig } from '../services/api';
-import { Calendar, User as UserIcon, Phone, Edit2, RefreshCw, Save, X, Plus, Clock, Banknote, MessageCircle, FileText, Loader2 } from 'lucide-react';
+import { Calendar, User as UserIcon, Phone, Edit2, RefreshCw, Save, X, Plus, Clock, Banknote, MessageCircle, FileText, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import { PatientSearch } from './PatientSearch';
 import { PatientProfilePanel } from './PatientProfilePanel';
 import { PrescriptionPreview } from './PrescriptionPreview';
 import { generateTempId } from '../utils/helpers';
+import { generateWhatsAppMessage, DEFAULT_WHATSAPP_TEMPLATE } from '../utils/whatsapp';
 
 interface ReceptionistDashboardProps {
   user: User;
@@ -56,6 +57,30 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
   // Prescription Invoice State
   const [activeInvoice, setActiveInvoice] = useState<PrescriptionInvoice | null>(null);
   const [generatingInvoice, setGeneratingInvoice] = useState<number | null>(null);
+
+  // WhatsApp Template State
+  const [showTemplateEditor, setShowTemplateEditor] = useState(false);
+  const currentClinic = user.clinics?.find(c => c.id === clinicId);
+  const [templateText, setTemplateText] = useState(currentClinic?.whatsapp_template || DEFAULT_WHATSAPP_TEMPLATE);
+  const [savingTemplate, setSavingTemplate] = useState(false);
+
+  // Update local template state when clinic changes
+  React.useEffect(() => {
+    setTemplateText(currentClinic?.whatsapp_template || DEFAULT_WHATSAPP_TEMPLATE);
+  }, [clinicId, currentClinic?.whatsapp_template]);
+
+  const handleSaveTemplate = async () => {
+    if (!clinicId) return;
+    setSavingTemplate(true);
+    try {
+      await dbService.updateWhatsAppTemplate(clinicId, templateText);
+      alert('WhatsApp template updated successfully! Note: You may need to refresh to see it applied everywhere.');
+    } catch (e) {
+      alert('Failed to update template.');
+    } finally {
+      setSavingTemplate(false);
+    }
+  };
 
   const handleEditClick = (apt: Appointment) => {
     setEditingApt(apt);
@@ -355,7 +380,13 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   const cleanPhone = apt.phoneNumber.replace(/\D/g, '');
-                                  window.open(`https://wa.me/${cleanPhone}`, '_blank');
+                                  const msg = generateWhatsAppMessage(currentClinic?.whatsapp_template || DEFAULT_WHATSAPP_TEMPLATE, {
+                                    doctorName: currentClinic?.name || user.name, // Approximate doctor name
+                                    clinicName: currentClinic?.name,
+                                    date: new Date(apt.fullDateTime || apt.time || selectedDate).toLocaleDateString(),
+                                    patientName: apt.name
+                                  });
+                                  window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
                                 }}
                                 className="p-1 text-green-600 hover:bg-green-50 rounded transition-colors"
                                 title="Send WhatsApp Message"
@@ -454,7 +485,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
         </div>
       </div>
 
-      {/* Right Column: Patient Lookup (ReadOnly) */}
+      {/* Right Column: Patient Lookup (ReadOnly) & Settings */}
       <div className="space-y-6">
         <div className="bg-purple-50 p-4 rounded-xl border border-purple-100">
           <h3 className="font-bold text-purple-800 mb-2">Receptionist Actions</h3>
@@ -462,6 +493,52 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
             Use the table on the left to manage today's schedule and track payments.
           </p>
         </div>
+
+        {/* WhatsApp Template Customization */}
+        {clinicId && (
+          <div className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm">
+            <button
+              onClick={() => setShowTemplateEditor(!showTemplateEditor)}
+              className="flex items-center justify-between w-full font-bold text-slate-800 hover:text-purple-600 transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                <MessageCircle size={18} className="text-green-500" />
+                WhatsApp Message Template
+              </div>
+              {showTemplateEditor ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+            </button>
+
+            {showTemplateEditor && (
+              <div className="mt-4 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
+                <p className="text-xs text-slate-500">
+                  Customize the message sent to patients. You can use these exact variables (they are case sensitive):
+                  <br />
+                  <span className="font-mono bg-slate-100 px-1 py-0.5 rounded mr-1">&#123;DoctorName&#125;</span>
+                  <span className="font-mono bg-slate-100 px-1 py-0.5 rounded mr-1">&#123;ClinicName&#125;</span>
+                  <span className="font-mono bg-slate-100 px-1 py-0.5 rounded mr-1">&#123;Date&#125;</span>
+                  <span className="font-mono bg-slate-100 px-1 py-0.5 rounded mr-1">&#123;PatientName&#125;</span>
+                  <span className="font-mono bg-slate-100 px-1 py-0.5 rounded mr-1">&#123;Medications&#125;</span>
+                  <span className="font-mono bg-slate-100 px-1 py-0.5 rounded mr-1">&#123;Instructions&#125;</span>
+                  <span className="font-mono bg-slate-100 px-1 py-0.5 rounded mr-1">&#123;Diagnosis&#125;</span>
+                </p>
+                <textarea
+                  value={templateText}
+                  onChange={(e) => setTemplateText(e.target.value)}
+                  className="w-full p-3 border border-slate-300 rounded-lg text-sm text-slate-700 font-mono h-48 focus:ring-2 focus:ring-purple-500 outline-none"
+                  placeholder="Type your custom template here..."
+                />
+                <button
+                  onClick={handleSaveTemplate}
+                  disabled={savingTemplate}
+                  className="w-full flex items-center justify-center gap-2 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-medium transition-colors disabled:opacity-50"
+                >
+                  {savingTemplate ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+                  Save Template
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Reusing Patient Search but disabling selection logic since receptionist doesn't fill forms */}
         <PatientSearch
@@ -600,6 +677,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
           onConfirm={(inv) => setActiveInvoice(inv)}
           onClose={() => setActiveInvoice(null)}
           webhookUrl={getSupabaseConfig().receptionUrl || undefined}
+          whatsappTemplate={user.clinics?.find(c => c.id === clinicId)?.whatsapp_template}
         />
       )}
     </div>

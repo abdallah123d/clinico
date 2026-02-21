@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Appointment } from '../types';
+import { Appointment, User as AppUser } from '../types';
 import { Calendar, CheckCircle, Clock, XCircle, User, Phone, ChevronRight, Loader2, Search, X, RefreshCw, MessageCircle } from 'lucide-react';
+import { generateWhatsAppMessage, DEFAULT_WHATSAPP_TEMPLATE } from '../utils/whatsapp';
 
 interface AppointmentSidebarProps {
   appointments: Appointment[];
@@ -8,6 +9,9 @@ interface AppointmentSidebarProps {
   onSelectAppointment: (appointment: Appointment) => void;
   selectedAppointmentId?: string;
   onRefresh: () => void;
+  user?: AppUser;
+  clinicId?: string;
+  selectedDate?: Date;
 }
 
 export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = React.memo(({
@@ -15,7 +19,10 @@ export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = React.memo(
   isLoading,
   onSelectAppointment,
   selectedAppointmentId,
-  onRefresh
+  onRefresh,
+  user,
+  clinicId,
+  selectedDate
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -157,7 +164,22 @@ export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = React.memo(
                     onClick={(e) => {
                       e.stopPropagation();
                       const cleanPhone = apt.phoneNumber.replace(/\D/g, '');
-                      window.open(`https://wa.me/${cleanPhone}`, '_blank');
+                      let doctorName = user?.name || 'Doctor';
+                      let currentClinic;
+                      if (user && user.clinics && clinicId) {
+                        currentClinic = user.clinics.find(c => c.id === clinicId);
+                        if (currentClinic) doctorName = currentClinic.name || user.name;
+                      }
+
+                      const template = currentClinic?.whatsapp_template || DEFAULT_WHATSAPP_TEMPLATE;
+                      const msg = generateWhatsAppMessage(template, {
+                        doctorName: doctorName,
+                        clinicName: currentClinic?.name,
+                        date: new Date(apt.fullDateTime || apt.time || selectedDate || new Date()).toLocaleDateString(),
+                        patientName: apt.name
+                      });
+
+                      window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
                     }}
                     className="p-1.5 text-green-600 hover:bg-green-50 rounded-full transition-colors flex items-center justify-center border border-green-100/50 bg-green-50/30"
                     title="Send WhatsApp Message"
