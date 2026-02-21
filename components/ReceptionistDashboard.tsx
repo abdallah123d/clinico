@@ -73,10 +73,21 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
     if (!clinicId) return;
     setSavingTemplate(true);
     try {
-      await dbService.updateWhatsAppTemplate(clinicId, templateText);
+      console.log('Calling updateWhatsAppTemplate for clinic:', clinicId);
+      if (typeof dbService.updateWhatsAppTemplate !== 'function') {
+        throw new Error('updateWhatsAppTemplate function is not available on dbService');
+      }
+      const result = await dbService.updateWhatsAppTemplate(clinicId, templateText);
+      console.log('Update result:', result);
+
+      if (result && result.success === false) {
+        throw new Error(result.message || 'Unknown error from Supabase');
+      }
+
       alert('WhatsApp template updated successfully! Note: You may need to refresh to see it applied everywhere.');
-    } catch (e) {
-      alert('Failed to update template.');
+    } catch (e: any) {
+      console.error('Save template error:', e);
+      alert(`Failed to update template: ${e.message}`);
     } finally {
       setSavingTemplate(false);
     }

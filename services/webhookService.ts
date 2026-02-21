@@ -643,6 +643,25 @@ export const dbService = {
   },
 
   /**
+   * Updates the WhatsApp template for a clinic.
+   */
+  updateWhatsAppTemplate: async (clinicId: string, template: string): Promise<{ success: boolean; message: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, message: 'Supabase not initialized' };
+
+    try {
+      const { data, error } = await supabase.rpc('update_clinic_whatsapp_template', {
+        p_clinic_id: clinicId,
+        p_template: template
+      });
+      if (error) throw error;
+      return data;
+    } catch (err: any) {
+      console.error('Error updating WhatsApp template:', err);
+      return { success: false, message: err.message || 'An error occurred' };
+    }
+  },
+  /**
    * Remove a Head from a clinic (Doctor only).
    */
   removeClinicHead: async (clinicId: string, userId: string): Promise<{ success: boolean; message: string }> => {
