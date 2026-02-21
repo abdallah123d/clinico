@@ -26,6 +26,16 @@ interface ConsultationFormProps {
   loading: boolean;
   onSave: () => void;
   onReset: () => void;
+  // Vitals
+  vitals?: {
+    bp_systolic: string;
+    bp_diastolic: string;
+    heart_rate: string;
+    temperature: string;
+    rbs: string;
+    respiratory_rate: string;
+  };
+  setVitals?: (v: any) => void;
 }
 
 // --- Medical Branches Data Configuration ---
@@ -110,7 +120,8 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
   medications, setMedications,
   instructions, setInstructions,
   isDraftFilled, setIsDraftFilled,
-  loading, onSave, onReset
+  loading, onSave, onReset,
+  vitals, setVitals
 }) => {
 
   const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
@@ -306,17 +317,38 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
 
   return (
     <section id="notes-form" className={`bg-white p-8 rounded-xl shadow-sm border transition-all duration-500 ${isDraftFilled ? 'border-medical-200 ring-4 ring-medical-50' : 'border-slate-200'}`}>
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-          {isDraftFilled ? <Edit3 className="text-medical-600" /> : <FileText className="text-medical-600" />}
-          Consultation Note
-        </h2>
-        {isDraftFilled && (
-          <span className="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1">
-            Draft (Data Loaded)
-          </span>
-        )}
-      </div>
+
+      {/* Compact Vitals Input Row */}
+      {vitals && setVitals && (
+        <div className="mb-4 p-3 bg-gradient-to-r from-sky-50 to-teal-50 rounded-lg border border-sky-100">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            <div>
+              <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">BP (S/D)</label>
+              <div className="flex gap-1">
+                <input type="number" value={vitals.bp_systolic} onChange={e => setVitals({ ...vitals, bp_systolic: e.target.value })} placeholder="120" className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:ring-1 focus:ring-medical-400 outline-none bg-white" />
+                <span className="text-slate-400 text-xs self-center">/</span>
+                <input type="number" value={vitals.bp_diastolic} onChange={e => setVitals({ ...vitals, bp_diastolic: e.target.value })} placeholder="80" className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:ring-1 focus:ring-medical-400 outline-none bg-white" />
+              </div>
+            </div>
+            <div>
+              <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">HR (bpm)</label>
+              <input type="number" value={vitals.heart_rate} onChange={e => setVitals({ ...vitals, heart_rate: e.target.value })} placeholder="78" className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:ring-1 focus:ring-medical-400 outline-none bg-white" />
+            </div>
+            <div>
+              <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Temp (°C)</label>
+              <input type="number" step="0.1" value={vitals.temperature} onChange={e => setVitals({ ...vitals, temperature: e.target.value })} placeholder="37.0" className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:ring-1 focus:ring-medical-400 outline-none bg-white" />
+            </div>
+            <div>
+              <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">RBS (mg/dL)</label>
+              <input type="number" value={vitals.rbs} onChange={e => setVitals({ ...vitals, rbs: e.target.value })} placeholder="110" className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:ring-1 focus:ring-medical-400 outline-none bg-white" />
+            </div>
+            <div>
+              <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">RSP Rate</label>
+              <input type="number" value={vitals.respiratory_rate} onChange={e => setVitals({ ...vitals, respiratory_rate: e.target.value })} placeholder="18" className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:ring-1 focus:ring-medical-400 outline-none bg-white" />
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="space-y-6">
 

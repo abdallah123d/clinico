@@ -4,11 +4,28 @@ import {
     ChevronDown, ChevronRight, Save, Loader2, X,
     Droplet, Ruler, Weight, Phone, MapPin, Briefcase,
     Baby, Shield, FileText, Plus, Cigarette, Wine,
-    Stethoscope, Scissors, Building2, CreditCard, MessageCircle
+    Stethoscope, Scissors, Building2, CreditCard, MessageCircle,
+    Activity, Thermometer, Clock, History
 } from 'lucide-react';
 import { PatientProfile } from '../types';
 import { dbService } from '../services/api';
+import { getSupabaseClient } from '../services/supabaseAuth';
 import { formatPhoneForWA } from '../utils/helpers';
+
+// ── Encounter type for visit history ──────────────────────────────────────────
+interface EncounterVitals {
+    id: number;
+    encounter_date: string;
+    history?: string;
+    medications?: string;
+    instructions?: string;
+    bp_systolic?: number;
+    bp_diastolic?: number;
+    heart_rate?: number;
+    temperature?: number;
+    rbs?: number;
+    respiratory_rate?: number;
+}
 
 // ── Common Chronic Disease Presets ─────────────────────────────────────────
 const CHRONIC_PRESETS = [
@@ -34,6 +51,7 @@ interface PatientProfilePanelProps {
     clinicId?: string;
     mode?: 'full' | 'edit' | 'readonly';
     doctorId?: string;
+    onLoadVisit?: (data: { history: string; medications: string; instructions: string }) => void;
 }
 
 // ── Shared field input components (Moved outside to prevent focus loss) ──────
@@ -200,7 +218,7 @@ const ChipArray = ({ field, color = 'blue', presets, showPresetState, setShowPre
 };
 
 export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
-    patientId, patientName, phoneNumber, clinicId, mode = 'full', doctorId
+    patientId, patientName, phoneNumber, clinicId, mode = 'full', doctorId, onLoadVisit
 }) => {
     const isReadonly = mode === 'readonly';
     const [profile, setProfile] = useState<PatientProfile | null>(null);
@@ -211,6 +229,12 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
     const [hasChanges, setHasChanges] = useState(false);
     const [saveMessage, setSaveMessage] = useState('');
 
+    // Visit history state
+    const [encounters, setEncounters] = useState<EncounterVitals[]>([]);
+    const [showHistory, setShowHistory] = useState(false);
+    const [expandedVisitId, setExpandedVisitId] = useState<number | null>(null);
+    const [loadingEncounters, setLoadingEncounters] = useState(false);
+
     // Chip input states
     const [newChronicInput, setNewChronicInput] = useState('');
     const [newDrugAllergyInput, setNewDrugAllergyInput] = useState('');
@@ -218,10 +242,11 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
     const [showChronicPresets, setShowChronicPresets] = useState(false);
     const [showAllergyPresets, setShowAllergyPresets] = useState(false);
 
-    // Load profile when patientId changes
+    // Load profile and encounters when patientId changes
     useEffect(() => {
         if (!patientId || patientId === '') return;
         loadProfile();
+        loadEncounters();
     }, [patientId]);
 
     const loadProfile = async () => {
@@ -247,6 +272,26 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
             console.error('Failed to load profile:', err);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const loadEncounters = async () => {
+        setLoadingEncounters(true);
+        try {
+            const supabase = getSupabaseClient();
+            if (!supabase) return;
+            const { data, error } = await supabase
+                .from('patient_encounters')
+                .select('id, encounter_date, history, medications, instructions, bp_systolic, bp_diastolic, heart_rate, temperature, rbs, respiratory_rate')
+                .eq('patient_id', parseInt(patientId, 10))
+                .order('encounter_date', { ascending: false })
+                .limit(20);
+            if (error) throw error;
+            setEncounters((data || []) as EncounterVitals[]);
+        } catch (err) {
+            console.error('Failed to load encounters:', err);
+        } finally {
+            setLoadingEncounters(false);
         }
     };
 
@@ -329,6 +374,10 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
 
     const drugAllergyCount = profile?.drug_allergies?.length || 0;
 
+    // Latest encounter vitals for the header strip
+    const latestEnc = encounters.length > 0 ? encounters[0] : null;
+    const lastVisitDate = latestEnc?.encounter_date ? new Date(latestEnc.encounter_date).toLocaleDateString() : null;
+
     if (!patientId) return null;
 
     const TABS = [
@@ -367,7 +416,7 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                 </div>
 
                 {/* Quick badges */}
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
                     {profile?.blood_type && (
                         <span className="px-2 py-0.5 bg-red-50 border border-red-200 rounded-full text-[10px] font-bold text-red-600 flex items-center gap-1">
                             <Droplet size={8} /> {profile.blood_type}
@@ -391,6 +440,90 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                     {loading && <Loader2 size={14} className="animate-spin text-indigo-400" />}
                 </div>
             </button>
+
+            {/* ── Vitals Strip (always visible) ───────────────────────────────── */}
+            {latestEnc && (latestEnc.bp_systolic || latestEnc.heart_rate || latestEnc.temperature || latestEnc.rbs || latestEnc.respiratory_rate) && (
+                <div className="px-4 py-2 bg-gradient-to-r from-sky-50 to-teal-50 border-t border-b border-sky-100 flex flex-wrap items-center gap-3 text-[11px]">
+                    {latestEnc.bp_systolic && latestEnc.bp_diastolic && (
+                        <span className="flex items-center gap-1 font-medium text-rose-600"><Activity size={10} /> BP: {latestEnc.bp_systolic}/{latestEnc.bp_diastolic}</span>
+                    )}
+                    {latestEnc.heart_rate && (
+                        <span className="flex items-center gap-1 font-medium text-red-500"><Heart size={10} /> HR: {latestEnc.heart_rate}</span>
+                    )}
+                    {latestEnc.temperature && (
+                        <span className="flex items-center gap-1 font-medium text-orange-500"><Thermometer size={10} /> T: {latestEnc.temperature}°C</span>
+                    )}
+                    {latestEnc.rbs && (
+                        <span className="flex items-center gap-1 font-medium text-purple-600"><Droplet size={10} /> RBS: {latestEnc.rbs}</span>
+                    )}
+                    {latestEnc.respiratory_rate && (
+                        <span className="flex items-center gap-1 font-medium text-teal-600">RSP: {latestEnc.respiratory_rate}</span>
+                    )}
+                    <span className="ml-auto flex items-center gap-1 text-slate-400"><Clock size={10} /> {lastVisitDate}</span>
+                </div>
+            )}
+
+            {/* ── Visit History Toggle (always visible below vitals) ──────────── */}
+            {encounters.length > 0 && (
+                <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setShowHistory(v => !v); }}
+                    className="w-full flex items-center justify-between px-4 py-2 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 transition-colors border-b border-slate-100"
+                >
+                    <span className="flex items-center gap-1.5"><History size={12} /> Visit History ({encounters.length})</span>
+                    {showHistory ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                </button>
+            )}
+
+            {/* ── Visit History Changelog ──────────────────────────────────────── */}
+            {showHistory && encounters.length > 0 && (
+                <div className="max-h-[300px] overflow-y-auto border-b border-slate-200 bg-slate-50">
+                    {encounters.map((enc) => (
+                        <div key={enc.id} className="border-b border-slate-100 last:border-b-0">
+                            <button
+                                type="button"
+                                onClick={() => setExpandedVisitId(expandedVisitId === enc.id ? null : enc.id)}
+                                className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-white transition-colors text-left"
+                            >
+                                <div className="flex items-center gap-4 text-[11px]">
+                                    <span className="font-semibold text-slate-700">{new Date(enc.encounter_date).toLocaleDateString()}</span>
+                                    <div className="flex items-center gap-2 text-slate-400">
+                                        {enc.bp_systolic && enc.bp_diastolic && <span>BP:{enc.bp_systolic}/{enc.bp_diastolic}</span>}
+                                        {enc.heart_rate && <span>HR:{enc.heart_rate}</span>}
+                                        {enc.temperature && <span>T:{enc.temperature}</span>}
+                                        {enc.rbs && <span>RBS:{enc.rbs}</span>}
+                                        {enc.respiratory_rate && <span>RSP:{enc.respiratory_rate}</span>}
+                                    </div>
+                                </div>
+                                {expandedVisitId === enc.id ? <ChevronDown size={12} className="text-slate-400" /> : <ChevronRight size={12} className="text-slate-400" />}
+                            </button>
+
+                            {expandedVisitId === enc.id && (
+                                <div className="px-4 pb-3 space-y-2 animate-in fade-in slide-in-from-top-1 duration-150">
+                                    {enc.history && (
+                                        <div className="text-[11px]"><strong className="text-slate-600">History:</strong> <span className="text-slate-500">{enc.history}</span></div>
+                                    )}
+                                    {enc.medications && (
+                                        <div className="text-[11px]"><strong className="text-slate-600">Medications:</strong> <span className="text-slate-500 whitespace-pre-wrap">{enc.medications}</span></div>
+                                    )}
+                                    {enc.instructions && (
+                                        <div className="text-[11px]"><strong className="text-slate-600">Instructions:</strong> <span className="text-slate-500 whitespace-pre-wrap">{enc.instructions}</span></div>
+                                    )}
+                                    {onLoadVisit && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onLoadVisit({ history: enc.history || '', medications: enc.medications || '', instructions: enc.instructions || '' })}
+                                            className="mt-1 px-3 py-1 text-[10px] font-semibold bg-indigo-500 text-white rounded-md hover:bg-indigo-600 transition-colors"
+                                        >
+                                            Load into Form
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            )}
 
             {/* ── Drug Allergy Alert ──────────────────────────────────────────── */}
             {drugAllergyCount > 0 && isExpanded && (

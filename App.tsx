@@ -53,6 +53,13 @@ const App: React.FC = () => {
   const [instructions, setInstructions] = useState('');
   const [isDraftFilled, setIsDraftFilled] = useState(false);
 
+  // Vitals state for per-encounter tracking
+  const [vitals, setVitals] = useState({
+    bp_systolic: '', bp_diastolic: '', heart_rate: '',
+    temperature: '', rbs: '', respiratory_rate: ''
+  });
+  const emptyVitals = { bp_systolic: '', bp_diastolic: '', heart_rate: '', temperature: '', rbs: '', respiratory_rate: '' };
+
   useEffect(() => {
     // Clock
     const timer = setInterval(() => setCurrentDate(new Date()), 60000);
@@ -200,6 +207,7 @@ const App: React.FC = () => {
     setPatientIdInput(generateTempId());
     setIsDraftFilled(false);
     setSelectedAppointmentId(undefined);
+    setVitals(emptyVitals);
   }, []);
 
   const handleLogout = React.useCallback(() => {
@@ -323,7 +331,7 @@ const App: React.FC = () => {
     }
 
     setLoading(true);
-    const recordData: PatientRecord = {
+    const recordData: PatientRecord & Record<string, any> = {
       id: generateTempId(),
       patientId: patientIdInput,
       patientName,
@@ -335,7 +343,13 @@ const App: React.FC = () => {
       medications,
       instructions,
       clinicId: activeClinicId,
-      status: 'confirmed' as const
+      status: 'confirmed' as const,
+      bp_systolic: vitals.bp_systolic ? parseInt(vitals.bp_systolic) : null,
+      bp_diastolic: vitals.bp_diastolic ? parseInt(vitals.bp_diastolic) : null,
+      heart_rate: vitals.heart_rate ? parseInt(vitals.heart_rate) : null,
+      temperature: vitals.temperature ? parseFloat(vitals.temperature) : null,
+      rbs: vitals.rbs ? parseInt(vitals.rbs) : null,
+      respiratory_rate: vitals.respiratory_rate ? parseInt(vitals.respiratory_rate) : null
     };
 
     try {
@@ -551,6 +565,14 @@ const App: React.FC = () => {
               patientName={patientName}
               phoneNumber={phoneNumber}
               clinicId={activeClinicId}
+              onLoadVisit={(data) => {
+                setHistory(data.history);
+                setMedications(data.medications);
+                setInstructions(data.instructions);
+                setIsDraftFilled(true);
+                const formEl = document.getElementById('notes-form');
+                if (formEl) formEl.scrollIntoView({ behavior: 'smooth' });
+              }}
             />
           )}
 
@@ -572,6 +594,8 @@ const App: React.FC = () => {
             loading={loading}
             onSave={handleConfirmAndSave}
             onReset={resetForm}
+            vitals={vitals}
+            setVitals={setVitals}
           />
 
         </div>

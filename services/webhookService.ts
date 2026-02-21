@@ -246,7 +246,13 @@ export const dbService = {
         p_status: record.status,
         p_date: record.date,
         p_phone_number: record.phoneNumber,
-        p_clinic_id: record.clinicId || null
+        p_clinic_id: record.clinicId || null,
+        p_bp_systolic: (record as any).bp_systolic || null,
+        p_bp_diastolic: (record as any).bp_diastolic || null,
+        p_heart_rate: (record as any).heart_rate || null,
+        p_temperature: (record as any).temperature || null,
+        p_rbs: (record as any).rbs || null,
+        p_respiratory_rate: (record as any).respiratory_rate || null
       });
 
       if (error) throw error;
