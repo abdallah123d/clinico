@@ -79,7 +79,8 @@ CREATE OR REPLACE FUNCTION book_patient_reservation(
   p_patient_name text,
   p_phone text,
   p_doctor_name text,
-  p_clinic_type text
+  p_clinic_type text,
+  p_appointment_date text DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -91,22 +92,34 @@ DECLARE
   v_clinic_name text;
   v_patient_id bigint;
   v_apt_id bigint;
+  v_visit_date timestamptz;
 BEGIN
-  -- 1. Find doctor by display name (case-insensitive fuzzy match)
+  -- Determine visit date (use provided date or fallback to now)
+  IF p_appointment_date IS NOT NULL THEN
+    BEGIN
+      v_visit_date := p_appointment_date::timestamptz;
+    EXCEPTION WHEN OTHERS THEN
+      v_visit_date := NOW(); -- Fallback if date parsing fails
+    END;
+  ELSE
+    v_visit_date := NOW();
+  END IF;
+
+  -- 1. Find doctor by display name (case-insensitive EXACT match)
   SELECT dd.doctor_id INTO v_doctor_id
   FROM doctor_display_names dd
-  WHERE LOWER(dd.display_name) ILIKE '%' || LOWER(TRIM(p_doctor_name)) || '%'
+  WHERE LOWER(TRIM(dd.display_name)) = LOWER(TRIM(p_doctor_name))
   LIMIT 1;
 
   IF v_doctor_id IS NULL THEN
     SELECT u.id INTO v_doctor_id
     FROM auth.users u
-    WHERE LOWER(u.raw_user_meta_data->>'name') ILIKE '%' || LOWER(TRIM(p_doctor_name)) || '%'
+    WHERE LOWER(TRIM(u.raw_user_meta_data->>'name')) = LOWER(TRIM(p_doctor_name))
     LIMIT 1;
   END IF;
 
   IF v_doctor_id IS NULL THEN
-    RETURN jsonb_build_object('success', false, 'message', 'Doctor not found: ' || p_doctor_name);
+    RETURN jsonb_build_object('success', false, 'message', 'Doctor not found (exact match required): ' || p_doctor_name);
   END IF;
 
   -- 2. Find clinic by type for this doctor
@@ -133,7 +146,7 @@ BEGIN
 
   -- 4. Insert appointment
   INSERT INTO appointments (patient_id, pateint_name, phone_number, doctor_id, clinic_id, visit_date, status, money_paid)
-  VALUES (v_patient_id, p_patient_name, p_phone, v_doctor_id, v_clinic_id, NOW(), 'pending', '0')
+  VALUES (v_patient_id, p_patient_name, p_phone, v_doctor_id, v_clinic_id, v_visit_date, 'pending', '0')
   RETURNING id INTO v_apt_id;
 
   RETURN jsonb_build_object(
@@ -141,7 +154,8 @@ BEGIN
     'message', 'Reservation booked at ' || v_clinic_name,
     'appointment_id', v_apt_id,
     'patient_id', v_patient_id,
-    'clinic_name', v_clinic_name
+    'clinic_name', v_clinic_name,
+    'visit_date', v_visit_date
   );
 END;
 $$;
