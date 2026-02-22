@@ -408,10 +408,24 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                     <div className="text-left min-w-0">
                         <div className="text-sm font-semibold text-slate-800 truncate">
                             {profile?.full_name || patientName || `Patient #${patientId}`}
-                            {age !== null && <span className="ml-2 text-[10px] font-normal text-slate-500">{age}y</span>}
-                            {profile?.gender && <span className="ml-1 text-[10px] font-normal text-slate-500">• {profile.gender === 'male' ? 'M' : profile.gender === 'female' ? 'F' : 'O'}</span>}
                         </div>
-                        <div className="text-[10px] text-slate-500">Patient Medical Profile</div>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                            {age !== null && (
+                                <span className="px-2 py-0.5 bg-blue-100 border border-blue-200 rounded-full text-[11px] font-bold text-blue-700">
+                                    {age}y
+                                </span>
+                            )}
+                            {profile?.gender && (
+                                <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${profile.gender === 'male'
+                                        ? 'bg-sky-100 border-sky-200 text-sky-700'
+                                        : profile.gender === 'female'
+                                            ? 'bg-pink-100 border-pink-200 text-pink-700'
+                                            : 'bg-gray-100 border-gray-200 text-gray-700'
+                                    }`}>
+                                    {profile.gender === 'male' ? '♂ Male' : profile.gender === 'female' ? '♀ Female' : 'Other'}
+                                </span>
+                            )}
+                        </div>
                     </div>
                 </div>
 
