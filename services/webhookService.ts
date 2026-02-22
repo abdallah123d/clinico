@@ -237,6 +237,9 @@ export const dbService = {
     }
 
     try {
+      // UUID validation helper — prevents 22P02 errors
+      const isUUID = (v: any) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
       const { data, error } = await supabase.rpc('save_patient_encounter', {
         p_patient_id: Number(record.patientId),
         p_patient_name: record.patientName || 'Unknown Patient',
@@ -247,7 +250,8 @@ export const dbService = {
         p_status: record.status,
         p_date: record.date,
         p_phone_number: record.phoneNumber,
-        p_clinic_id: record.clinicId || null,
+        p_appointment_id: record.appointmentId ? Number(record.appointmentId) : null,
+        p_clinic_id: isUUID(record.clinicId) ? record.clinicId : null,
         p_bp_systolic: (record as any).bp_systolic || null,
         p_bp_diastolic: (record as any).bp_diastolic || null,
         p_heart_rate: (record as any).heart_rate || null,

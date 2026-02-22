@@ -393,6 +393,27 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
 
     const drugAllergyCount = profile?.drug_allergies?.length || 0;
 
+    // ── Pregnancy calculations (Naegele's Rule) ────────────────────────────────
+    const pregnancyInfo = (() => {
+        if (profile?.gender !== 'female' || !profile?.lmp_date) return null;
+        const lmp = new Date(profile.lmp_date);
+        const today = new Date();
+        const edd = new Date(lmp);
+        edd.setFullYear(edd.getFullYear() + 1);
+        edd.setMonth(edd.getMonth() - 3);
+        edd.setDate(edd.getDate() + 7);
+        const diffMs = today.getTime() - lmp.getTime();
+        const totalDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+        if (totalDays < 0) return null; // future date
+        const gestWeeks = Math.floor(totalDays / 7);
+        const gestDays = totalDays % 7;
+        const daysRemaining = Math.max(0, Math.ceil((edd.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)));
+        const progressPercent = Math.min(100, Math.max(0, (totalDays / 280) * 100));
+        const trimester = gestWeeks < 13 ? '1st' : gestWeeks < 28 ? '2nd' : '3rd';
+        const isPostDue = totalDays > 280;
+        return { edd, gestWeeks, gestDays, daysRemaining, progressPercent, trimester, isPostDue, totalDays };
+    })();
+
     // Latest encounter vitals for the header strip
     const latestEnc = encounters.length > 0 ? encounters[0] : null;
     const lastVisitDate = latestEnc?.encounter_date ? formatEgyptDate(latestEnc.encounter_date) : null;
@@ -472,6 +493,11 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                             BMI {bmi}
                         </span>
                     )}
+                    {pregnancyInfo && (
+                        <span className="px-2 py-0.5 bg-rose-100 border border-rose-300 rounded-full text-[10px] font-bold text-rose-700 flex items-center gap-1">
+                            <Baby size={8} /> {pregnancyInfo.gestWeeks}w{pregnancyInfo.gestDays}d
+                        </span>
+                    )}
                     {loading && <Loader2 size={14} className="animate-spin text-indigo-400" />}
                 </div>
             </button>
@@ -501,6 +527,38 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                         <span className={isDangerousVital('hba1c', latestEnc.hba1c) ? "flex items-center gap-1 font-bold text-red-700 bg-red-100 px-1.5 py-0.5 rounded animate-pulse" : "flex items-center gap-1 font-medium text-emerald-600"}>A1c: {latestEnc.hba1c}%</span>
                     )}
                     <span className="ml-auto flex items-center gap-1 text-slate-400"><Clock size={10} /> {lastVisitDate}</span>
+                </div>
+            )}
+
+            {/* ── Pregnancy Strip (always visible for pregnant patients) ────────── */}
+            {pregnancyInfo && (
+                <div className="px-4 py-2.5 bg-gradient-to-r from-rose-50 to-pink-50 border-t border-b border-rose-100 flex flex-wrap items-center gap-4 text-[11px]">
+                    <span className="flex items-center gap-1.5 font-bold text-rose-700">
+                        <Baby size={12} className="text-rose-500" /> Pregnant
+                    </span>
+                    <span className="flex items-center gap-1 font-semibold text-rose-600">
+                        EDD: <strong>{pregnancyInfo.edd.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</strong>
+                    </span>
+                    <span className="flex items-center gap-1 font-semibold text-slate-700">
+                        GA: <strong>{pregnancyInfo.gestWeeks}w {pregnancyInfo.gestDays}d</strong>
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${pregnancyInfo.trimester === '1st' ? 'bg-green-100 text-green-700 border-green-200'
+                        : pregnancyInfo.trimester === '2nd' ? 'bg-blue-100 text-blue-700 border-blue-200'
+                            : 'bg-purple-100 text-purple-700 border-purple-200'
+                        }`}>
+                        {pregnancyInfo.trimester} Trimester
+                    </span>
+                    {pregnancyInfo.isPostDue && (
+                        <span className="flex items-center gap-1 font-bold text-red-600 bg-red-100 px-1.5 py-0.5 rounded animate-pulse">
+                            <AlertTriangle size={10} /> Overdue
+                        </span>
+                    )}
+                    <span className="ml-auto text-rose-400 font-medium">
+                        {pregnancyInfo.isPostDue
+                            ? `${pregnancyInfo.totalDays - 280}d overdue`
+                            : `${pregnancyInfo.daysRemaining}d remaining`
+                        }
+                    </span>
                 </div>
             )}
 
@@ -672,6 +730,96 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                                         </div>
                                     </div>
                                 </div>
+
+                                {/* ── Pregnancy Due Date Calculator (Female only) ─────────── */}
+                                {profile?.gender === 'female' && (
+                                    <div className="mt-4 bg-gradient-to-br from-rose-50 to-pink-50 border border-rose-200 rounded-xl p-4 relative overflow-hidden">
+                                        {/* Decorative bg */}
+                                        <div className="absolute top-0 right-0 opacity-5 text-rose-400 pointer-events-none" style={{ fontSize: '120px', lineHeight: 1, transform: 'translate(20px, -20px)' }}>🤰</div>
+
+                                        <h5 className="text-xs font-bold text-rose-700 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+                                            <Baby size={14} className="text-rose-500" />
+                                            Pregnancy Due Date Calculator
+                                        </h5>
+
+                                        {/* LMP Input */}
+                                        <div className="mb-4">
+                                            <FieldInput
+                                                label="Last Menstrual Period (LMP)"
+                                                field="lmp_date"
+                                                type="date"
+                                                placeholder="Select LMP date"
+                                                isReadonly={isReadonly}
+                                                profile={profile}
+                                                updateField={updateField}
+                                            />
+                                        </div>
+
+                                        {/* Computed Results — using shared pregnancyInfo */}
+                                        {profile?.lmp_date && !pregnancyInfo && (
+                                            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-700 font-medium flex items-center gap-2">
+                                                <AlertTriangle size={14} />
+                                                LMP date is in the future. Please enter a valid past date.
+                                            </div>
+                                        )}
+
+                                        {pregnancyInfo && (
+                                            <div className="space-y-3">
+                                                {/* Main Stats Row */}
+                                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                                    <div className="bg-white rounded-lg border border-rose-100 p-3 text-center shadow-sm">
+                                                        <p className="text-[9px] font-bold text-rose-400 uppercase tracking-widest mb-1">Due Date</p>
+                                                        <p className="text-base font-black text-rose-700">{pregnancyInfo.edd.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                                                    </div>
+                                                    <div className="bg-white rounded-lg border border-rose-100 p-3 text-center shadow-sm">
+                                                        <p className="text-[9px] font-bold text-rose-400 uppercase tracking-widest mb-1">Gestational Age</p>
+                                                        <p className="text-base font-black text-slate-800">{pregnancyInfo.gestWeeks}<span className="text-xs font-semibold text-slate-500">w</span> {pregnancyInfo.gestDays}<span className="text-xs font-semibold text-slate-500">d</span></p>
+                                                    </div>
+                                                    <div className="bg-white rounded-lg border border-rose-100 p-3 text-center shadow-sm">
+                                                        <p className="text-[9px] font-bold text-rose-400 uppercase tracking-widest mb-1">Trimester</p>
+                                                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${pregnancyInfo.trimester === '1st' ? 'bg-green-100 text-green-700 border-green-200'
+                                                                : pregnancyInfo.trimester === '2nd' ? 'bg-blue-100 text-blue-700 border-blue-200'
+                                                                    : 'bg-purple-100 text-purple-700 border-purple-200'
+                                                            }`}>{pregnancyInfo.trimester}</span>
+                                                    </div>
+                                                    <div className="bg-white rounded-lg border border-rose-100 p-3 text-center shadow-sm">
+                                                        <p className="text-[9px] font-bold text-rose-400 uppercase tracking-widest mb-1">{pregnancyInfo.isPostDue ? 'Overdue By' : 'Days Left'}</p>
+                                                        <p className={`text-base font-black ${pregnancyInfo.isPostDue ? 'text-red-600' : 'text-slate-800'}`}>
+                                                            {pregnancyInfo.isPostDue ? `${pregnancyInfo.totalDays - 280} days` : `${pregnancyInfo.daysRemaining}`}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                {/* Progress Bar */}
+                                                <div>
+                                                    <div className="flex justify-between items-center mb-1">
+                                                        <span className="text-[10px] font-semibold text-rose-500">Progress</span>
+                                                        <span className="text-[10px] font-bold text-rose-600">{Math.min(40, pregnancyInfo.gestWeeks)} / 40 weeks</span>
+                                                    </div>
+                                                    <div className="w-full bg-rose-100 rounded-full h-2.5 overflow-hidden">
+                                                        <div
+                                                            className={`h-2.5 rounded-full transition-all duration-500 ${pregnancyInfo.isPostDue ? 'bg-red-500' : 'bg-gradient-to-r from-rose-400 to-pink-500'}`}
+                                                            style={{ width: `${pregnancyInfo.progressPercent}%` }}
+                                                        ></div>
+                                                    </div>
+                                                    <div className="flex justify-between mt-1">
+                                                        <span className="text-[9px] text-slate-400">T1 (0–12w)</span>
+                                                        <span className="text-[9px] text-slate-400">T2 (13–27w)</span>
+                                                        <span className="text-[9px] text-slate-400">T3 (28–40w)</span>
+                                                    </div>
+                                                </div>
+
+                                                {/* Post-due warning */}
+                                                {pregnancyInfo.isPostDue && (
+                                                    <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 text-xs text-red-700 font-semibold flex items-center gap-2">
+                                                        <AlertTriangle size={14} className="text-red-500" />
+                                                        Patient is past estimated due date ({pregnancyInfo.totalDays - 280} days overdue)
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         )}
 

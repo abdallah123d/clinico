@@ -252,7 +252,23 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
       }
 
       if (result) {
-        setActiveInvoice(result as unknown as PrescriptionInvoice);
+        // Map RPC response fields to PrescriptionInvoice interface
+        const invoiceData = {
+          id: result.invoice_id || result.id,
+          patient_id: typeof apt.patientId === 'string' ? parseInt(apt.patientId) : apt.patientId,
+          patient_name: result.patient_name || apt.name || '',
+          patient_phone: result.patient_phone || apt.phoneNumber || '',
+          doctor_name: result.doctor_name || '',
+          clinic_name: result.clinic_name || '',
+          medications: result.medications || '',
+          instructions: result.instructions || '',
+          diagnosis: result.diagnosis || '',
+          status: 'preview',
+          invoice_date: new Date().toISOString(),
+          ...result
+        };
+        invoiceData.id = result.invoice_id || result.id; // ensure id is set
+        setActiveInvoice(invoiceData as unknown as PrescriptionInvoice);
       }
     } catch (e: any) {
       alert(`Error: ${e.message}`);

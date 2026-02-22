@@ -27,6 +27,7 @@ export interface PatientRecord {
   history: string;
   medications: string;
   instructions: string;
+  appointmentId?: string;
   phoneNumber?: string;
   patientName?: string;
   doctorId: string;
@@ -115,6 +116,9 @@ export interface PatientProfile {
   emergency_contact_name?: string;
   emergency_contact_phone?: string;
 
+  // Obstetric
+  lmp_date?: string;
+
   // Notes
   doctor_notes?: string;
 
@@ -131,6 +135,8 @@ export interface PrescriptionInvoice {
   patient_id: number;
   patient_name: string;
   patient_phone: string;
+  patient_age?: number;
+  patient_gender?: string;
   doctor_name: string;
   clinic_name: string;
   medications: string;

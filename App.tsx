@@ -327,10 +327,11 @@ const App: React.FC = () => {
       if (!supabase) throw new Error('Not connected');
       const currentClinic = user!.clinics?.find(c => c.id === activeClinicId);
       const doctorId = currentClinic?.doctorId || user!.id;
+      const isUUID = (v: any) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
       const { data, error } = await supabase.rpc('save_vitals_only', {
         p_patient_id: Number(patientIdInput),
-        p_doctor_id: doctorId,
-        p_clinic_id: activeClinicId || null,
+        p_doctor_id: isUUID(doctorId) ? doctorId : null,
+        p_clinic_id: isUUID(activeClinicId) ? activeClinicId : null,
         p_bp_systolic: vitals.bp_systolic ? parseInt(vitals.bp_systolic) : null,
         p_bp_diastolic: vitals.bp_diastolic ? parseInt(vitals.bp_diastolic) : null,
         p_heart_rate: vitals.heart_rate ? parseInt(vitals.heart_rate) : null,
@@ -379,6 +380,7 @@ const App: React.FC = () => {
       history,
       medications,
       instructions,
+      appointmentId: selectedAppointmentId || undefined,
       clinicId: activeClinicId,
       status: 'confirmed' as const,
       bp_systolic: vitals.bp_systolic ? parseInt(vitals.bp_systolic) : null,

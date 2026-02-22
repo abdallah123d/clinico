@@ -53,6 +53,66 @@ Deno.serve(async (req) => {
             case 'list_audit_logs':
                 ({ data: result, error } = await supabaseAdmin.rpc('list_audit_logs'))
                 break
+            case 'extend_trial':
+                {
+                    const { data: sub } = await supabaseAdmin.from('doctor_subscriptions').select('trial_ends_at').eq('doctor_id', params.doctorId).single()
+                    if (sub) {
+                        const currentDate = sub.trial_ends_at ? new Date(sub.trial_ends_at) : new Date();
+                        const newDate = new Date(currentDate.getTime() + 7 * 24 * 60 * 60 * 1000);
+                        ({ data: result, error } = await supabaseAdmin.from('doctor_subscriptions')
+                            .update({ trial_ends_at: newDate.toISOString() })
+                            .eq('doctor_id', params.doctorId).select());
+                    } else {
+                        throw new Error("Subscription not found for doctor");
+                    }
+                }
+                break
+            case 'generate_magic_link':
+                {
+                    const { data: linkData, error: linkError } = await supabaseAdmin.auth.admin.generateLink({
+                        type: 'magiclink',
+                        email: params.email
+                    })
+                    if (linkError) throw linkError
+                    result = { success: true, url: linkData.properties?.action_link }
+                }
+                break
+            case 'send_mass_email':
+                {
+                    // To support mass emails from support@5xbox.com, we require standard SMTP details in Edge Function Env Variables.
+                    // This is a placeholder logic. For real usage, users can employ a Deno SMTP library or Resend API here.
+                    const SMTP_API_KEY = Deno.env.get('RESEND_API_KEY'); // Or custom mail API
+                    // Simulating success but logging to the database:
+                    const { error: logError } = await supabaseAdmin.from('email_logs').insert({
+                        subject: params.subject,
+                        body: params.body,
+                        sender: 'support@5xbox.com',
+                        recipient_count: params.emails?.length || 0
+                    });
+                    if (logError) throw logError;
+
+                    if (SMTP_API_KEY) {
+                        // Example Send using Resend API (standard in Supabase setups)
+                        const res = await fetch('https://api.resend.com/emails', {
+                            method: 'POST',
+                            headers: {
+                                'Authorization': `Bearer ${SMTP_API_KEY}`,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                from: 'MediScribe Support <support@5xbox.com>',
+                                to: params.emails,
+                                subject: params.subject,
+                                html: params.body
+                            })
+                        });
+                        if (!res.ok) throw new Error(await res.text());
+                    } else {
+                        console.log(`Log: No Email API Key. Emails dry-run logged to support ${params.emails?.length} users.`);
+                    }
+                    result = { success: true, count: params.emails?.length || 0 };
+                }
+                break
             case 'get_dashboard_stats':
             case 'dashboard_stats':
                 ({ data: result, error } = await supabaseAdmin.rpc('get_dashboard_stats'))
