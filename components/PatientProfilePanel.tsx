@@ -398,40 +398,42 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
             <button
                 type="button"
                 onClick={() => setIsExpanded(v => !v)}
-                className="w-full flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-indigo-50 to-violet-50 hover:from-indigo-100 hover:to-violet-100 transition-all"
+                className="w-full flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-3 bg-gradient-to-r from-indigo-50 to-violet-50 hover:from-indigo-100 hover:to-violet-100 transition-all"
             >
-                {isExpanded ? <ChevronDown size={16} className="text-indigo-500" /> : <ChevronRight size={16} className="text-indigo-500" />}
+                <div className="flex items-center gap-3 w-full sm:w-auto flex-1 min-w-0">
+                    {isExpanded ? <ChevronDown size={16} className="text-indigo-500 shrink-0" /> : <ChevronRight size={16} className="text-indigo-500 shrink-0" />}
 
-                <div className="flex items-center gap-2 flex-1 min-w-0">
-                    <div className="w-8 h-8 bg-indigo-500 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0">
-                        {(profile?.full_name || patientName || '?')[0]?.toUpperCase()}
-                    </div>
-                    <div className="text-left min-w-0">
-                        <div className="text-sm font-semibold text-slate-800 truncate">
-                            {profile?.full_name || patientName || `Patient #${patientId}`}
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                        <div className="w-8 h-8 bg-indigo-500 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0">
+                            {(profile?.full_name || patientName || '?')[0]?.toUpperCase()}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                            {age !== null && (
-                                <span className="px-2 py-0.5 bg-blue-100 border border-blue-200 rounded-full text-[11px] font-bold text-blue-700">
-                                    {age}y
-                                </span>
-                            )}
-                            {profile?.gender && (
-                                <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${profile.gender === 'male'
-                                    ? 'bg-sky-100 border-sky-200 text-sky-700'
-                                    : profile.gender === 'female'
-                                        ? 'bg-pink-100 border-pink-200 text-pink-700'
-                                        : 'bg-gray-100 border-gray-200 text-gray-700'
-                                    }`}>
-                                    {profile.gender === 'male' ? '♂ Male' : profile.gender === 'female' ? '♀ Female' : 'Other'}
-                                </span>
-                            )}
+                        <div className="text-left min-w-0">
+                            <div className="text-sm font-semibold text-slate-800 truncate">
+                                {profile?.full_name || patientName || `Patient #${patientId}`}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                {age !== null && (
+                                    <span className="px-2 py-0.5 bg-blue-100 border border-blue-200 rounded-full text-[11px] font-bold text-blue-700">
+                                        {age}y
+                                    </span>
+                                )}
+                                {profile?.gender && (
+                                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${profile.gender === 'male'
+                                        ? 'bg-sky-100 border-sky-200 text-sky-700'
+                                        : profile.gender === 'female'
+                                            ? 'bg-pink-100 border-pink-200 text-pink-700'
+                                            : 'bg-gray-100 border-gray-200 text-gray-700'
+                                        }`}>
+                                        {profile.gender === 'male' ? '♂ Male' : profile.gender === 'female' ? '♀ Female' : 'Other'}
+                                    </span>
+                                )}
+                            </div>
                         </div>
                     </div>
                 </div>
 
                 {/* Quick badges */}
-                <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end mt-2 sm:mt-0">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0 justify-start sm:justify-end pl-7 sm:pl-0">
                     {profile?.blood_type && (
                         <span className="px-2 py-0.5 bg-red-50 border border-red-200 rounded-full text-[10px] font-bold text-red-600 flex items-center gap-1">
                             <Droplet size={8} /> {profile.blood_type}
