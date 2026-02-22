@@ -252,7 +252,8 @@ export const dbService = {
         p_heart_rate: (record as any).heart_rate || null,
         p_temperature: (record as any).temperature || null,
         p_rbs: (record as any).rbs || null,
-        p_respiratory_rate: (record as any).respiratory_rate || null
+        p_respiratory_rate: (record as any).respiratory_rate || null,
+        p_body_weight: (record as any).body_weight || null
       });
 
       if (error) throw error;

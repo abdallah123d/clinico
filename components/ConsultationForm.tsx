@@ -34,8 +34,11 @@ interface ConsultationFormProps {
     temperature: string;
     rbs: string;
     respiratory_rate: string;
+    body_weight: string;
   };
   setVitals?: (v: any) => void;
+  onSaveVitals?: () => void;
+  vitalsLoading?: boolean;
 }
 
 // --- Medical Branches Data Configuration ---
@@ -121,7 +124,7 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
   instructions, setInstructions,
   isDraftFilled, setIsDraftFilled,
   loading, onSave, onReset,
-  vitals, setVitals
+  vitals, setVitals, onSaveVitals, vitalsLoading
 }) => {
 
   const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
@@ -321,7 +324,7 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
       {/* Compact Vitals Input Row */}
       {vitals && setVitals && (
         <div className="mb-4 p-3 bg-gradient-to-r from-sky-50 to-teal-50 rounded-lg border border-sky-100">
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+          <div className="grid grid-cols-3 sm:grid-cols-7 gap-2">
             <div>
               <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">BP (S/D)</label>
               <div className="flex gap-1">
@@ -346,7 +349,23 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
               <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">RSP Rate</label>
               <input type="number" value={vitals.respiratory_rate} onChange={e => setVitals({ ...vitals, respiratory_rate: e.target.value })} placeholder="18" className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:ring-1 focus:ring-medical-400 outline-none bg-white" />
             </div>
+            <div>
+              <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Weight (kg)</label>
+              <input type="number" step="0.1" value={vitals.body_weight} onChange={e => setVitals({ ...vitals, body_weight: e.target.value })} placeholder="70" className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:ring-1 focus:ring-medical-400 outline-none bg-white" />
+            </div>
           </div>
+          {onSaveVitals && (
+            <div className="mt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={onSaveVitals}
+                disabled={vitalsLoading}
+                className="px-3 py-1 text-[11px] font-semibold bg-teal-500 text-white rounded-md hover:bg-teal-600 disabled:opacity-50 transition-colors flex items-center gap-1"
+              >
+                {vitalsLoading ? 'Saving...' : '❤ Save Vitals'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

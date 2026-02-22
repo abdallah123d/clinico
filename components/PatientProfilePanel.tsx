@@ -25,6 +25,7 @@ interface EncounterVitals {
     temperature?: number;
     rbs?: number;
     respiratory_rate?: number;
+    body_weight?: number;
 }
 
 // ── Common Chronic Disease Presets ─────────────────────────────────────────
@@ -282,7 +283,7 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
             if (!supabase) return;
             const { data, error } = await supabase
                 .from('patient_encounters')
-                .select('id, encounter_date, history, medications, instructions, bp_systolic, bp_diastolic, heart_rate, temperature, rbs, respiratory_rate')
+                .select('id, encounter_date, history, medications, instructions, bp_systolic, bp_diastolic, heart_rate, temperature, rbs, respiratory_rate, body_weight')
                 .eq('patient_id', parseInt(patientId, 10))
                 .order('encounter_date', { ascending: false })
                 .limit(20);
@@ -473,6 +474,9 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                     {latestEnc.respiratory_rate && (
                         <span className="flex items-center gap-1 font-medium text-teal-600">RSP: {latestEnc.respiratory_rate}</span>
                     )}
+                    {latestEnc.body_weight && (
+                        <span className="flex items-center gap-1 font-medium text-slate-600">Wt: {latestEnc.body_weight}kg</span>
+                    )}
                     <span className="ml-auto flex items-center gap-1 text-slate-400"><Clock size={10} /> {lastVisitDate}</span>
                 </div>
             )}
@@ -507,6 +511,7 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                                         {enc.temperature && <span>T:{enc.temperature}</span>}
                                         {enc.rbs && <span>RBS:{enc.rbs}</span>}
                                         {enc.respiratory_rate && <span>RSP:{enc.respiratory_rate}</span>}
+                                        {enc.body_weight && <span>Wt:{enc.body_weight}kg</span>}
                                     </div>
                                 </div>
                                 {expandedVisitId === enc.id ? <ChevronDown size={12} className="text-slate-400" /> : <ChevronRight size={12} className="text-slate-400" />}

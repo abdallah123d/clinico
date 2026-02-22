@@ -56,9 +56,10 @@ const App: React.FC = () => {
   // Vitals state for per-encounter tracking
   const [vitals, setVitals] = useState({
     bp_systolic: '', bp_diastolic: '', heart_rate: '',
-    temperature: '', rbs: '', respiratory_rate: ''
+    temperature: '', rbs: '', respiratory_rate: '', body_weight: ''
   });
-  const emptyVitals = { bp_systolic: '', bp_diastolic: '', heart_rate: '', temperature: '', rbs: '', respiratory_rate: '' };
+  const emptyVitals = { bp_systolic: '', bp_diastolic: '', heart_rate: '', temperature: '', rbs: '', respiratory_rate: '', body_weight: '' };
+  const [vitalsLoading, setVitalsLoading] = useState(false);
 
   useEffect(() => {
     // Clock
@@ -312,6 +313,38 @@ const App: React.FC = () => {
     if (formElement) formElement.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const handleSaveVitals = async () => {
+    if (!patientIdInput) {
+      alert('Please enter a Patient ID first.');
+      return;
+    }
+    setVitalsLoading(true);
+    try {
+      const supabase = getSupabaseClient();
+      if (!supabase) throw new Error('Not connected');
+      const currentClinic = user!.clinics?.find(c => c.id === activeClinicId);
+      const doctorId = currentClinic?.doctorId || user!.id;
+      const { data, error } = await supabase.rpc('save_vitals_only', {
+        p_patient_id: parseInt(patientIdInput, 10),
+        p_doctor_id: doctorId,
+        p_clinic_id: activeClinicId || null,
+        p_bp_systolic: vitals.bp_systolic ? parseInt(vitals.bp_systolic) : null,
+        p_bp_diastolic: vitals.bp_diastolic ? parseInt(vitals.bp_diastolic) : null,
+        p_heart_rate: vitals.heart_rate ? parseInt(vitals.heart_rate) : null,
+        p_temperature: vitals.temperature ? parseFloat(vitals.temperature) : null,
+        p_rbs: vitals.rbs ? parseInt(vitals.rbs) : null,
+        p_respiratory_rate: vitals.respiratory_rate ? parseInt(vitals.respiratory_rate) : null,
+        p_body_weight: vitals.body_weight ? parseFloat(vitals.body_weight) : null
+      });
+      if (error) throw error;
+      alert('✅ Vitals saved successfully!');
+    } catch (err: any) {
+      alert(`Error saving vitals: ${err.message}`);
+    } finally {
+      setVitalsLoading(false);
+    }
+  };
+
   const handleConfirmAndSave = async () => {
     if (!patientIdInput) {
       alert("Please enter a Patient ID for this record.");
@@ -349,7 +382,8 @@ const App: React.FC = () => {
       heart_rate: vitals.heart_rate ? parseInt(vitals.heart_rate) : null,
       temperature: vitals.temperature ? parseFloat(vitals.temperature) : null,
       rbs: vitals.rbs ? parseInt(vitals.rbs) : null,
-      respiratory_rate: vitals.respiratory_rate ? parseInt(vitals.respiratory_rate) : null
+      respiratory_rate: vitals.respiratory_rate ? parseInt(vitals.respiratory_rate) : null,
+      body_weight: vitals.body_weight ? parseFloat(vitals.body_weight) : null
     };
 
     try {
@@ -596,6 +630,8 @@ const App: React.FC = () => {
             onReset={resetForm}
             vitals={vitals}
             setVitals={setVitals}
+            vitalsLoading={vitalsLoading}
+            onSaveVitals={handleSaveVitals}
           />
 
         </div>
