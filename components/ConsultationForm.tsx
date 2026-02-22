@@ -320,7 +320,7 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
   const onInstrComplete = React.useCallback((text: string) => handleAppendText(setInstructions, text), [handleAppendText, setInstructions]);
 
   return (
-    <section id="notes-form" className={`bg-white p-8 rounded-xl shadow-sm border transition-all duration-500 ${isDraftFilled ? 'border-medical-200 ring-4 ring-medical-50' : 'border-slate-200'}`}>
+    <section id="notes-form" className={`scroll-mt-24 bg-white p-8 rounded-xl shadow-sm border transition-all duration-500 ${isDraftFilled ? 'border-medical-200 ring-4 ring-medical-50' : 'border-slate-200'}`}>
 
       {/* Vitals Section */}
       {vitals && setVitals && (
