@@ -38,53 +38,69 @@ export const generateTempId = () => {
   return `${ts}${rand}`;
 };
 
-// Helper: Format DB phone (201xxxxxxxxx@c.us) to Display (01xxxxxxxxx)
+// Helper: Format DB phone (201xxxxxxxxx@c.us) to Display (+201xxxxxxxxx or 01xxxxxxxxx)
 export const formatPhoneForDisplay = (dbPhone: string) => {
   if (!dbPhone) return '';
-  // Check if it matches expected DB format: 20... @c.us
+  // Check if it matches expected DB format: ...@c.us
   if (dbPhone.endsWith('@c.us')) {
     const clean = dbPhone.replace('@c.us', '');
-    // Expect 20... -> Replace 20 with 0 for display
-    if (clean.startsWith('20')) {
+    // If it's a standard Egyptian number, display as local 01... for backwards compatibility
+    if (clean.length === 12 && clean.startsWith('201')) {
       return '0' + clean.slice(2);
     }
+    // Otherwise, prepend a + for international numbers if missing
+    return clean.startsWith('+') ? clean : '+' + clean;
   }
   // Return raw if it doesn't match standard patterns or is already clean
   return dbPhone;
 };
 
-// Helper: Format Display phone (01xxxxxxxxx) to DB (201xxxxxxxxx@c.us)
+// Helper: Format Display phone to DB (Internationalized with local Egyptian fallback)
 export const formatPhoneForDB = (displayPhone: string) => {
   if (!displayPhone) return '';
-  let clean = displayPhone.trim();
-  if (clean.startsWith('0')) {
-    clean = clean.substring(1); // Remove leading 0
-  }
-  return `20${clean}@c.us`;
-};
+  let clean = displayPhone.trim().replace(/\s+/g, '');
 
-// Helper: Format Display phone (01xxxxxxxxx) to WhatsApp wa.me Link (201xxxxxxxxx)
-export const formatPhoneForWA = (displayPhone: string) => {
-  if (!displayPhone) return '';
-  let clean = displayPhone.replace(/\D/g, '');
-  if (clean.startsWith('0')) {
-    clean = clean.substring(1); // Remove leading 0
+  // If user typed a local Egyptian number (01xxxxxxxxx)
+  if (clean.startsWith('01') && clean.length === 11) {
+    clean = '20' + clean.substring(1);
   }
-  // If we're left with a 10 digit Egyptian number (e.g. 1002124988)
-  if (clean.length === 10 && clean.startsWith('1')) {
-    return `20${clean}`;
+  // If user typed international with +
+  else if (clean.startsWith('+')) {
+    clean = clean.substring(1); // Standardize DB to not have + prefix, handled by WA API
   }
-  // If the user already provided the country code but with out + (e.g. 20100...)
-  if (clean.length === 12 && clean.startsWith('20')) {
-    return clean;
+
+  // Enforce WA standard suffix
+  if (!clean.endsWith('@c.us')) {
+    clean = `${clean}@c.us`;
   }
-  // Fallback
+
   return clean;
 };
 
-export const isValidEgyptPhone = (phone: string) => {
-  // Simple check: Starts with 01 and is 11 digits long
-  return /^01\d{9}$/.test(phone);
+// Helper: Format Display phone to WhatsApp Link (Clean digits)
+export const formatPhoneForWA = (displayPhone: string) => {
+  if (!displayPhone) return '';
+  // Remove @c.us if present from old data strings
+  let clean = displayPhone.replace('@c.us', '');
+  // Remove all non-digits except +
+  clean = clean.replace(/[^\d+]/g, '');
+
+  // If local Egyptian
+  if (clean.startsWith('01') && clean.length === 11) {
+    return '20' + clean.substring(1);
+  }
+  // If starts with +
+  if (clean.startsWith('+')) {
+    return clean.substring(1);
+  }
+  return clean;
+};
+
+export const isValidPhone = (phone: string) => {
+  if (!phone) return false;
+  // Allows + prefix, dashes, spaces, and between 7 to 15 digits
+  const clean = phone.replace(/[\s-]/g, '');
+  return /^\+?\d{7,15}$/.test(clean);
 };
 
 // --- Audio Recording Helpers ---

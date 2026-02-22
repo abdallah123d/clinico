@@ -26,6 +26,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
   const [receptionUrl, setReceptionUrl] = useState('');
   const [reservationUrl, setReservationUrl] = useState('');
   const [photosUrl, setPhotosUrl] = useState('');
+  const [transcriptionUrl, setTranscriptionUrl] = useState('');
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
 
   // Doctor Name State
@@ -73,6 +74,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
     setReceptionUrl(sbConfig.receptionUrl || '');
     setReservationUrl(sbConfig.reservationUrl || '');
     setPhotosUrl(sbConfig.photosUrl || '');
+    setTranscriptionUrl(sbConfig.transcriptionUrl || '');
 
     // Fetch Doctor Name
     const fetchDocName = async () => {
@@ -257,7 +259,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
       save: saveUrl,
       reception: receptionUrl,
       reservation: reservationUrl,
-      photos: photosUrl
+      photos: photosUrl,
+      transcription: transcriptionUrl
     });
 
     alert("Configuration updated successfully.");
@@ -727,6 +730,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
             </p>
 
             <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Transcription Webhook URL (Mini Recorders)</label>
+                <input
+                  type="text"
+                  placeholder="https://your-n8n.com/webhook/..."
+                  value={transcriptionUrl}
+                  onChange={(e) => setTranscriptionUrl(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow"
+                />
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Appointments URL (GET/POST)</label>
                 <input

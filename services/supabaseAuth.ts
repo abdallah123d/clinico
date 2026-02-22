@@ -10,6 +10,7 @@ const STORAGE_KEY_SAVE_URL = 'mediScribe_save_url';
 const STORAGE_KEY_RECEPTION_URL = 'mediScribe_reception_url';
 const STORAGE_KEY_RESERVATION_URL = 'mediScribe_reservation_url';
 const STORAGE_KEY_PHOTOS_URL = 'mediScribe_photos_url';
+const STORAGE_KEY_TRANSCRIPTION_URL = 'mediScribe_transcription_url';
 
 // Default credentials (Hardcoded for this project)
 const DEFAULT_URL = 'https://pjniksxdemjbvqhjqvrr.supabase.co';
@@ -24,6 +25,7 @@ let saveUrl = localStorage.getItem(STORAGE_KEY_SAVE_URL) || '';
 let receptionUrl = localStorage.getItem(STORAGE_KEY_RECEPTION_URL) || '';
 let reservationUrl = localStorage.getItem(STORAGE_KEY_RESERVATION_URL) || '';
 let photosUrl = localStorage.getItem(STORAGE_KEY_PHOTOS_URL) || '';
+let transcriptionUrl = localStorage.getItem(STORAGE_KEY_TRANSCRIPTION_URL) || '';
 
 // Initialize Client
 let supabase: SupabaseClient | null = null;
@@ -48,6 +50,7 @@ export const updateSupabaseConfig = (
     reception?: string;
     reservation?: string;
     photos?: string;
+    transcription?: string;
   }
 ) => {
   supabaseUrl = url || DEFAULT_URL;
@@ -60,6 +63,7 @@ export const updateSupabaseConfig = (
     receptionUrl = urls.reception || '';
     reservationUrl = urls.reservation || '';
     photosUrl = urls.photos || '';
+    transcriptionUrl = urls.transcription || '';
 
     localStorage.setItem(STORAGE_KEY_APPOINTMENTS_URL, appointmentsUrl);
     localStorage.setItem(STORAGE_KEY_HISTORY_URL, historyUrl);
@@ -67,6 +71,7 @@ export const updateSupabaseConfig = (
     localStorage.setItem(STORAGE_KEY_RECEPTION_URL, receptionUrl);
     localStorage.setItem(STORAGE_KEY_RESERVATION_URL, reservationUrl);
     localStorage.setItem(STORAGE_KEY_PHOTOS_URL, photosUrl);
+    localStorage.setItem(STORAGE_KEY_TRANSCRIPTION_URL, transcriptionUrl);
   }
 
   localStorage.setItem(STORAGE_KEY_URL, supabaseUrl);
@@ -89,7 +94,8 @@ export const getSupabaseConfig = () => ({
   saveUrl,
   receptionUrl,
   reservationUrl,
-  photosUrl
+  photosUrl,
+  transcriptionUrl
 });
 
 /**

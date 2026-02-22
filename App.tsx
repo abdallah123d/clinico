@@ -12,7 +12,7 @@ import { PatientSearch } from './components/PatientSearch';
 import { ConsultationForm } from './components/ConsultationForm';
 import { ReceptionistDashboard } from './components/ReceptionistDashboard';
 import { HeadDashboard } from './components/HeadDashboard';
-import { generateTempId, formatPhoneForDisplay, formatPhoneForDB, isValidEgyptPhone, formatEgyptDate, getEgyptDateStr, getEgyptISOString, EGYPT_TIMEZONE } from './utils/helpers';
+import { generateTempId, formatPhoneForDisplay, formatPhoneForDB, isValidPhone, formatEgyptDate, getEgyptDateStr, getEgyptISOString, EGYPT_TIMEZONE } from './utils/helpers';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { LoginScreen } from './components/LoginScreen';
 import { DoctorClinicPanel } from './components/DoctorClinicPanel';
@@ -362,8 +362,8 @@ const App: React.FC = () => {
     }
 
     // Phone Validation
-    if (phoneNumber && !isValidEgyptPhone(phoneNumber)) {
-      alert("Invalid Phone Number Format. expected: 01xxxxxxxxx (11 digits starting with 01)");
+    if (phoneNumber && !isValidPhone(phoneNumber)) {
+      alert("Invalid Phone Number Format. Expected 7 to 15 digits (e.g. +1234567890 or 01xxxxxxxxx).");
       return;
     }
 

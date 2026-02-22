@@ -1072,24 +1072,27 @@ export const transcriptionService = {
 
   // Send Audio for Transcription
   processAudio: async (audioBlob: Blob, source: string = 'recorder'): Promise<WebhookResponse> => {
-    const PROXY_URL = getProxyUrl('transcription');
-    const token = await supabaseAuthService.getSessionToken();
-    const { key } = getSupabaseConfig();
+    const config = getSupabaseConfig();
+    const targetUrl = config.transcriptionUrl || getProxyUrl('transcription');
 
     const formData = new FormData();
     // Explicitly set the filename to .webm to ensure the backend receives it as such.
     formData.append('file', audioBlob, 'recording.webm');
     formData.append('source', source);
 
-    const headers: any = {
-      'apikey': key
-    };
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const headers: any = {};
 
-    console.log(`➡️ [Transcription] Sending audio (${audioBlob.size} bytes) from ${source}`);
+    // Only add Supabase auth headers if we are falling back to the Supabase proxy
+    if (!config.transcriptionUrl) {
+      const token = await supabaseAuthService.getSessionToken();
+      headers['apikey'] = config.key;
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    console.log(`➡️ [Transcription] Sending audio (${audioBlob.size} bytes) from ${source} to ${config.transcriptionUrl ? 'Direct Webhook' : 'Proxy'}`);
 
     try {
-      const response = await fetch(PROXY_URL, {
+      const response = await fetch(targetUrl, {
         method: 'POST',
         headers,
         body: formData
