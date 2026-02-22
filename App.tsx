@@ -4,7 +4,6 @@ import { dbService, transcriptionService } from './services/api';
 import { offlineService } from './services/offlineService';
 import { getSupabaseClient } from './services/supabaseAuth';
 import { tierService, TierData, FeatureFlags } from './services/tierService';
-import { AudioRecorder } from './components/AudioRecorder';
 import { AppointmentSidebar } from './components/AppointmentSidebar';
 import { SettingsModal } from './components/SettingsModal';
 import { StatsDashboard } from './components/StatsDashboard';
@@ -56,9 +55,9 @@ const App: React.FC = () => {
   // Vitals state for per-encounter tracking
   const [vitals, setVitals] = useState({
     bp_systolic: '', bp_diastolic: '', heart_rate: '',
-    temperature: '', rbs: '', respiratory_rate: '', body_weight: ''
+    temperature: '', rbs: '', respiratory_rate: '', body_weight: '', hba1c: ''
   });
-  const emptyVitals = { bp_systolic: '', bp_diastolic: '', heart_rate: '', temperature: '', rbs: '', respiratory_rate: '', body_weight: '' };
+  const emptyVitals = { bp_systolic: '', bp_diastolic: '', heart_rate: '', temperature: '', rbs: '', respiratory_rate: '', body_weight: '', hba1c: '' };
   const [vitalsLoading, setVitalsLoading] = useState(false);
 
   useEffect(() => {
@@ -338,7 +337,8 @@ const App: React.FC = () => {
         p_temperature: vitals.temperature ? parseFloat(vitals.temperature) : null,
         p_rbs: vitals.rbs ? parseInt(vitals.rbs) : null,
         p_respiratory_rate: vitals.respiratory_rate ? parseInt(vitals.respiratory_rate) : null,
-        p_body_weight: vitals.body_weight ? parseFloat(vitals.body_weight) : null
+        p_body_weight: vitals.body_weight ? parseFloat(vitals.body_weight) : null,
+        p_hba1c: vitals.hba1c ? parseFloat(vitals.hba1c) : null
       });
       if (error) throw error;
       alert('✅ Vitals saved successfully!');
@@ -387,7 +387,8 @@ const App: React.FC = () => {
       temperature: vitals.temperature ? parseFloat(vitals.temperature) : null,
       rbs: vitals.rbs ? parseInt(vitals.rbs) : null,
       respiratory_rate: vitals.respiratory_rate ? parseInt(vitals.respiratory_rate) : null,
-      body_weight: vitals.body_weight ? parseFloat(vitals.body_weight) : null
+      body_weight: vitals.body_weight ? parseFloat(vitals.body_weight) : null,
+      hba1c: vitals.hba1c ? parseFloat(vitals.hba1c) : null
     };
 
     try {

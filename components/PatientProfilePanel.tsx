@@ -26,6 +26,7 @@ interface EncounterVitals {
     rbs?: number;
     respiratory_rate?: number;
     body_weight?: number;
+    hba1c?: number;
 }
 
 // ── Common Chronic Disease Presets ─────────────────────────────────────────
@@ -230,6 +231,7 @@ export const isDangerousVital = (type: string, value: string | number | undefine
         case 'temperature': return num < 35.0 || num > 38.0;
         case 'rbs': return num < 70 || num > 200;
         case 'respiratory_rate': return num < 12 || num > 20;
+        case 'hba1c': return num > 6.5;
         default: return false;
     }
 };
@@ -299,7 +301,7 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
             if (!supabase) return;
             const { data, error } = await supabase
                 .from('patient_encounters')
-                .select('id, encounter_date, history, medications, instructions, bp_systolic, bp_diastolic, heart_rate, temperature, rbs, respiratory_rate, body_weight')
+                .select('id, encounter_date, history, medications, instructions, bp_systolic, bp_diastolic, heart_rate, temperature, rbs, respiratory_rate, body_weight, hba1c')
                 .eq('patient_id', parseInt(patientId, 10))
                 .order('encounter_date', { ascending: false })
                 .limit(20);
@@ -495,6 +497,9 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                     {latestEnc.body_weight && (
                         <span className="flex items-center gap-1 font-medium text-slate-600">Wt: {latestEnc.body_weight}kg</span>
                     )}
+                    {latestEnc.hba1c && (
+                        <span className={isDangerousVital('hba1c', latestEnc.hba1c) ? "flex items-center gap-1 font-bold text-red-700 bg-red-100 px-1.5 py-0.5 rounded animate-pulse" : "flex items-center gap-1 font-medium text-emerald-600"}>A1c: {latestEnc.hba1c}%</span>
+                    )}
                     <span className="ml-auto flex items-center gap-1 text-slate-400"><Clock size={10} /> {lastVisitDate}</span>
                 </div>
             )}
@@ -550,6 +555,11 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                                             </span>
                                         )}
                                         {enc.body_weight && <span>Wt:{enc.body_weight}kg</span>}
+                                        {enc.hba1c && (
+                                            <span className={isDangerousVital('hba1c', enc.hba1c) ? 'bg-red-100 text-red-700 animate-pulse font-bold px-1 rounded' : 'text-emerald-600 font-medium'}>
+                                                A1c:{enc.hba1c}%
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
                                 {expandedVisitId === enc.id ? <ChevronDown size={12} className="text-slate-400" /> : <ChevronRight size={12} className="text-slate-400" />}

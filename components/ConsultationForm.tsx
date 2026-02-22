@@ -36,6 +36,7 @@ interface ConsultationFormProps {
     rbs: string;
     respiratory_rate: string;
     body_weight: string;
+    hba1c: string;
   };
   setVitals?: (v: any) => void;
   onSaveVitals?: () => void;
@@ -366,6 +367,10 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
                 <div>
                   <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Weight (kg)</label>
                   <input type="number" step="0.1" value={vitals.body_weight} onChange={e => setVitals({ ...vitals, body_weight: e.target.value })} placeholder="70" className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:ring-1 focus:ring-medical-400 outline-none bg-white" />
+                </div>
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">HbA1c (%)</label>
+                  <input type="number" step="0.1" value={vitals.hba1c} onChange={e => setVitals({ ...vitals, hba1c: e.target.value })} placeholder="5.5" className={`w-full px-2 py-1 text-xs border rounded focus:ring-1 outline-none transition-colors ${isDangerousVital('hba1c', vitals.hba1c) ? 'border-red-500 bg-red-50 text-red-900 focus:ring-red-500' : 'border-slate-200 bg-white focus:ring-medical-400'}`} />
                 </div>
               </div>
               {onSaveVitals && (

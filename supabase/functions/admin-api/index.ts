@@ -94,6 +94,17 @@ Deno.serve(async (req) => {
                 if (pwdError) throw pwdError
                 result = { success: true }
                 break
+            case 'update_user_name':
+                const { data: userData, error: userError } = await supabaseAdmin.auth.admin.getUserById(params.userId)
+                if (userError) throw userError
+
+                const currentMeta = userData.user.user_metadata || {}
+                const { error: nameError } = await supabaseAdmin.auth.admin.updateUserById(params.userId, {
+                    user_metadata: { ...currentMeta, name: params.name }
+                })
+                if (nameError) throw nameError
+                result = { success: true }
+                break
             case 'confirm_user':
                 const { error: confirmError } = await supabaseAdmin.auth.admin.updateUserById(params.userId, { email_confirm: true })
                 if (confirmError) throw confirmError
@@ -103,6 +114,9 @@ Deno.serve(async (req) => {
             // --- Clinics ---
             case 'list_clinics':
                 ({ data: result, error } = await supabaseAdmin.rpc('admin_list_clinics'))
+                break
+            case 'update_clinic_name':
+                ({ data: result, error } = await supabaseAdmin.from('clinics').update({ name: params.name }).eq('id', params.id).select())
                 break
             case 'delete_clinic':
                 ({ data: result, error } = await supabaseAdmin.from('clinics').delete().eq('id', params.id))

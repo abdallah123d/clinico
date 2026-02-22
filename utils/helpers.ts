@@ -31,8 +31,12 @@ export const getEgyptISOString = (): string => {
   return new Date().toLocaleString('sv-SE', { timeZone: EGYPT_TIMEZONE }).replace(' ', 'T');
 };
 
-// Helper to generate temporary IDs (Integers only)
-export const generateTempId = () => Math.floor(100000 + Math.random() * 900000).toString();
+// Helper to generate unique patient IDs (timestamp-based, 10 digits, near-zero collision risk)
+export const generateTempId = () => {
+  const ts = Date.now() % 10000000; // last 7 digits of timestamp (changes every ms)
+  const rand = Math.floor(100 + Math.random() * 900); // 3-digit random suffix
+  return `${ts}${rand}`;
+};
 
 // Helper: Format DB phone (201xxxxxxxxx@c.us) to Display (01xxxxxxxxx)
 export const formatPhoneForDisplay = (dbPhone: string) => {

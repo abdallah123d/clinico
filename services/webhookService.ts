@@ -253,7 +253,8 @@ export const dbService = {
         p_temperature: (record as any).temperature || null,
         p_rbs: (record as any).rbs || null,
         p_respiratory_rate: (record as any).respiratory_rate || null,
-        p_body_weight: (record as any).body_weight || null
+        p_body_weight: (record as any).body_weight || null,
+        p_hba1c: (record as any).hba1c || null
       });
 
       if (error) throw error;
@@ -263,14 +264,6 @@ export const dbService = {
       console.error("RPC Save Error:", error);
       return { success: false, message: `Database Save Failed: ${error.message}` };
     }
-  },
-
-  /**
-   * Saves record mock/log (Legacy/Fallback)
-   */
-  saveRecord: async (record: PatientRecord): Promise<void> => {
-    // Keep existing implementation or deprecate
-    console.log("Mock Save:", record);
   },
 
   /**
