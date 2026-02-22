@@ -393,7 +393,7 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
 
 
     return (
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden transition-all duration-300">
+        <div id="patient-profile-panel" className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden transition-all duration-300">
             {/* ── Header Bar ──────────────────────────────────────────────────── */}
             <button
                 type="button"

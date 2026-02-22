@@ -234,9 +234,11 @@ const App: React.FC = () => {
     setPatientName(record.patientName || '');
     setIsDraftFilled(true);
 
-    // Scroll to form
-    const formElement = document.getElementById('notes-form');
-    if (formElement) formElement.scrollIntoView({ behavior: 'smooth' });
+    // Scroll to profile if exists, else form
+    setTimeout(() => {
+      const targetElement = document.getElementById('patient-profile-panel') || document.getElementById('notes-form');
+      if (targetElement) targetElement.scrollIntoView({ behavior: 'smooth' });
+    }, 50);
   }, []);
 
   const handleAppointmentSelect = React.useCallback(async (apt: Appointment) => {
@@ -254,9 +256,11 @@ const App: React.FC = () => {
 
     setIsDraftFilled(true);
 
-    // Scroll to form immediately
-    const formElement = document.getElementById('notes-form');
-    if (formElement) formElement.scrollIntoView({ behavior: 'smooth' });
+    // Scroll to profile if exists, else form immediately
+    setTimeout(() => {
+      const targetElement = document.getElementById('patient-profile-panel') || document.getElementById('notes-form');
+      if (targetElement) targetElement.scrollIntoView({ behavior: 'smooth' });
+    }, 50);
 
     // 3. Fetch Previous History (Automated Retrieval)
     try {
