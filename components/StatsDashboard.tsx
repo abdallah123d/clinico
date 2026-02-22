@@ -76,7 +76,7 @@ export const StatsDashboard: React.FC<StatsDashboardProps> = ({ onClose, clinicI
                         )}
                         {!loading && stats && (
                             <p className="text-xs text-slate-400 mt-2">
-                                Since {new Date(stats.start_date).toLocaleDateString()}
+                                Since {new Date(stats.start_date).toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' })}
                             </p>
                         )}
                     </div>

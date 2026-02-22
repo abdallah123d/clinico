@@ -275,7 +275,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
             <div className="flex flex-wrap gap-2 items-center w-full sm:w-auto">
               <input
                 type="date"
-                value={selectedDate.toISOString().split('T')[0]}
+                value={selectedDate.toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })}
                 onChange={(e) => onDateChange(new Date(e.target.value))}
                 className="w-full sm:w-auto px-3 py-1.5 border border-slate-200 rounded-lg text-sm text-slate-600 focus:ring-2 focus:ring-purple-500 outline-none"
               />
@@ -375,7 +375,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
                                         finalMsg = generateWhatsAppMessage(currentClinic?.whatsapp_template || DEFAULT_WHATSAPP_TEMPLATE, {
                                           doctorName: invoiceData.doctor_name,
                                           clinicName: invoiceData.clinic_name || currentClinic?.name,
-                                          date: new Date().toLocaleDateString(),
+                                          date: new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' }),
                                           patientName: invoiceData.patient_name || apt.name,
                                           clinicPhone: currentClinic?.phone,
                                           clinicAddress: currentClinic?.address,
@@ -393,7 +393,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
                                     finalMsg = generateWhatsAppMessage(currentClinic?.whatsapp_template || DEFAULT_WHATSAPP_TEMPLATE, {
                                       doctorName: 'Doctor',
                                       clinicName: currentClinic?.name,
-                                      date: new Date().toLocaleDateString(),
+                                      date: new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' }),
                                       patientName: apt.name,
                                       clinicPhone: currentClinic?.phone,
                                       clinicAddress: currentClinic?.address

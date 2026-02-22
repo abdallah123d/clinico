@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Search, Loader2, MessageCircle, ChevronDown, ChevronRight } from 'lucide-react';
 import { dbService } from '../services/api';
 import { PatientRecord, User } from '../types';
-import { formatPhoneForDisplay, formatPhoneForWA } from '../utils/helpers';
+import { formatPhoneForDisplay, formatPhoneForWA, formatEgyptDate } from '../utils/helpers';
 
 interface PatientSearchProps {
   user: User;
@@ -129,7 +129,7 @@ export const PatientSearch: React.FC<PatientSearchProps> = ({ user, onSelectReco
                 >
                   <div className="flex justify-between items-start mb-2">
                     <span className="font-bold text-slate-700 group-hover:text-medical-700">
-                      {record.date ? new Date(record.date).toLocaleDateString() : 'No Date'}
+                      {record.date ? formatEgyptDate(record.date) : 'No Date'}
                     </span>
                     <div className="flex items-center gap-2">
                       {record.phoneNumber && (

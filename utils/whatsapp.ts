@@ -19,12 +19,12 @@ export const generateWhatsAppMessage = (
     let message = template;
 
     // Helper to safely format dates, preventing "Invalid Date"
-    let safeDate = new Date().toLocaleDateString();
+    let safeDate = new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' });
     if (data.date) {
         const parsed = new Date(data.date);
         // Check if the parsed date is valid
         if (!isNaN(parsed.getTime())) {
-            safeDate = parsed.toLocaleDateString();
+            safeDate = parsed.toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' });
         } else {
             // It might be just a time string like "10:30 AM" or already formatted
             safeDate = data.date;

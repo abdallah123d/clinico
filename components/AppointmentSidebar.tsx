@@ -197,7 +197,7 @@ export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = React.memo(
                         console.warn("Could not fetch records for WhatsApp", err);
                       }
 
-                      const safeDate = selectedDate ? new Date(selectedDate).toLocaleDateString() : new Date().toLocaleDateString();
+                      const safeDate = selectedDate ? new Date(selectedDate).toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' }) : new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' });
 
                       const template = currentClinic?.whatsapp_template || DEFAULT_WHATSAPP_TEMPLATE;
                       const msg = generateWhatsAppMessage(template, {

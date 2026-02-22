@@ -287,7 +287,7 @@ export const dbService = {
         p_role: userRole,
         p_doctor_id: userRole === 'doctor' ? doctorId : null,
         p_clinic_id: clinicId || null,
-        p_date: date || new Date().toISOString().split('T')[0]
+        p_date: date || new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
       });
 
       if (error) {
@@ -497,7 +497,7 @@ export const dbService = {
     try {
       const { data, error } = await supabase.rpc('get_doctor_earnings', {
         p_period: period,
-        p_date: date || new Date().toISOString().split('T')[0],
+        p_date: date || new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }),
         p_clinic_id: clinicId || null
       });
 
@@ -696,7 +696,7 @@ export const dbService = {
       const { data, error } = await supabase.rpc('get_clinic_patient_count', {
         p_clinic_id: clinicId,
         p_period: period,
-        p_date: date || new Date().toISOString().split('T')[0]
+        p_date: date || new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
       });
       if (error) throw error;
       return data || { count: 0, period };

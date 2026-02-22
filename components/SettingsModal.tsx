@@ -344,7 +344,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
                 </span>
                 {tierData.is_trial && tierData.trial_ends_at && (
                   <span className="text-[10px] text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
-                    Trial ends {new Date(tierData.trial_ends_at).toLocaleDateString()}
+                    Trial ends {new Date(tierData.trial_ends_at).toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' })}
                   </span>
                 )}
               </div>

@@ -10,7 +10,7 @@ import {
 import { PatientProfile } from '../types';
 import { dbService } from '../services/api';
 import { getSupabaseClient } from '../services/supabaseAuth';
-import { formatPhoneForWA } from '../utils/helpers';
+import { formatPhoneForWA, formatEgyptDate } from '../utils/helpers';
 
 // ── Encounter type for visit history ──────────────────────────────────────────
 interface EncounterVitals {
@@ -376,7 +376,7 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
 
     // Latest encounter vitals for the header strip
     const latestEnc = encounters.length > 0 ? encounters[0] : null;
-    const lastVisitDate = latestEnc?.encounter_date ? new Date(latestEnc.encounter_date).toLocaleDateString() : null;
+    const lastVisitDate = latestEnc?.encounter_date ? formatEgyptDate(latestEnc.encounter_date) : null;
 
     if (!patientId) return null;
 
@@ -417,10 +417,10 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                             )}
                             {profile?.gender && (
                                 <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${profile.gender === 'male'
-                                        ? 'bg-sky-100 border-sky-200 text-sky-700'
-                                        : profile.gender === 'female'
-                                            ? 'bg-pink-100 border-pink-200 text-pink-700'
-                                            : 'bg-gray-100 border-gray-200 text-gray-700'
+                                    ? 'bg-sky-100 border-sky-200 text-sky-700'
+                                    : profile.gender === 'female'
+                                        ? 'bg-pink-100 border-pink-200 text-pink-700'
+                                        : 'bg-gray-100 border-gray-200 text-gray-700'
                                     }`}>
                                     {profile.gender === 'male' ? '♂ Male' : profile.gender === 'female' ? '♀ Female' : 'Other'}
                                 </span>
@@ -500,7 +500,7 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                                 className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-white transition-colors text-left"
                             >
                                 <div className="flex items-center gap-4 text-[11px]">
-                                    <span className="font-semibold text-slate-700">{new Date(enc.encounter_date).toLocaleDateString()}</span>
+                                    <span className="font-semibold text-slate-700">{formatEgyptDate(enc.encounter_date)}</span>
                                     <div className="flex items-center gap-2 text-slate-400">
                                         {enc.bp_systolic && enc.bp_diastolic && <span>BP:{enc.bp_systolic}/{enc.bp_diastolic}</span>}
                                         {enc.heart_rate && <span>HR:{enc.heart_rate}</span>}
@@ -729,7 +729,7 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                                 {saveMessage && <span className="text-xs font-medium">{saveMessage}</span>}
                                 {hasChanges && !saveMessage && <span className="text-amber-600 font-medium">● Unsaved changes</span>}
                                 {!hasChanges && !saveMessage && profile?.updated_at && (
-                                    <span className="text-slate-400">Last updated: {new Date(profile.updated_at).toLocaleDateString()}</span>
+                                    <span className="text-slate-400">Last updated: {formatEgyptDate(profile.updated_at)}</span>
                                 )}
                             </div>
                             <button
@@ -745,7 +745,7 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                     )}
                     {isReadonly && profile?.updated_at && (
                         <div className="px-4 py-2 bg-slate-50 border-t border-slate-200">
-                            <span className="text-xs text-slate-400">Last updated: {new Date(profile.updated_at).toLocaleDateString()}</span>
+                            <span className="text-xs text-slate-400">Last updated: {formatEgyptDate(profile.updated_at)}</span>
                         </div>
                     )}
                 </div>

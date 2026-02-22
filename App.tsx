@@ -13,7 +13,7 @@ import { PatientSearch } from './components/PatientSearch';
 import { ConsultationForm } from './components/ConsultationForm';
 import { ReceptionistDashboard } from './components/ReceptionistDashboard';
 import { HeadDashboard } from './components/HeadDashboard';
-import { generateTempId, formatPhoneForDisplay, formatPhoneForDB, isValidEgyptPhone } from './utils/helpers';
+import { generateTempId, formatPhoneForDisplay, formatPhoneForDB, isValidEgyptPhone, formatEgyptDate, getEgyptDateStr, getEgyptISOString, EGYPT_TIMEZONE } from './utils/helpers';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { LoginScreen } from './components/LoginScreen';
 import { DoctorClinicPanel } from './components/DoctorClinicPanel';
@@ -174,7 +174,7 @@ const App: React.FC = () => {
     if (!user) return;
     if (!silent) setLoadingAppointments(true);
     try {
-      const dateStr = selectedDate.toISOString().split('T')[0];
+      const dateStr = selectedDate.toLocaleDateString('en-CA', { timeZone: EGYPT_TIMEZONE });
       const data = await dbService.getDailyAppointments(user.id, user.email, user.role, activeClinicId, dateStr);
       setAppointments(data);
     } catch (e) {
@@ -337,7 +337,7 @@ const App: React.FC = () => {
       patientName,
       doctorId: user!.id,
       doctorEmail: user!.email,
-      date: new Date().toISOString(),
+      date: getEgyptISOString(),
       phoneNumber: formatPhoneForDB(phoneNumber),
       history,
       medications,

@@ -54,7 +54,7 @@ export const Header: React.FC<HeaderProps> = ({
       <span className="text-sm font-semibold text-slate-800">{doctorName || user.name}</span>
       <div className="flex items-center gap-1 text-xs text-slate-500">
         <Calendar size={12} />
-        <span>{currentDate?.toLocaleDateString()}</span>
+        <span>{currentDate?.toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' })}</span>
       </div>
     </div>
   );

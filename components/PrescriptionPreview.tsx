@@ -52,7 +52,7 @@ export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({ invoic
         const message = generateWhatsAppMessage(template, {
             doctorName: invoice.doctor_name,
             clinicName: invoice.clinic_name,
-            date: new Date(invoice.invoice_date).toLocaleDateString(),
+            date: new Date(invoice.invoice_date).toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' }),
             patientName: invoice.patient_name,
             medications: invoice.medications,
             instructions: invoice.instructions,
@@ -343,7 +343,7 @@ export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({ invoic
                             </div>
                             <div>
                                 <span className="rx-patient-label">Date:</span>
-                                <span className="rx-patient-val">{new Date(invoice.invoice_date).toLocaleDateString('en-GB')}</span>
+                                <span className="rx-patient-val">{new Date(invoice.invoice_date).toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' })}</span>
                             </div>
                             <div>
                                 <span className="rx-patient-label">Age:</span>
@@ -408,7 +408,7 @@ export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({ invoic
                         <div className="text-center border-b border-slate-200 pb-3">
                             <h4 className="text-base font-bold text-slate-800">{invoice.doctor_name || 'Doctor'}</h4>
                             <p className="text-xs text-slate-500">{invoice.clinic_name || 'Clinic'}</p>
-                            <p className="text-[10px] text-slate-400 mt-1">{new Date(invoice.invoice_date).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                            <p className="text-[10px] text-slate-400 mt-1">{new Date(invoice.invoice_date).toLocaleDateString('en-US', { timeZone: 'Africa/Cairo', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
                         </div>
 
                         {/* Patient Info */}

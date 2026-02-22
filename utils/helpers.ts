@@ -1,3 +1,36 @@
+// ── Egyptian Timezone Utilities ─────────────────────────────────────────────
+export const EGYPT_TIMEZONE = 'Africa/Cairo';
+
+/** Format a date to Egyptian locale date string (e.g. "22/02/2026") */
+export const formatEgyptDate = (date: Date | string): string => {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  return d.toLocaleDateString('en-GB', { timeZone: EGYPT_TIMEZONE });
+};
+
+/** Format a date to Egyptian locale date+time string */
+export const formatEgyptDateTime = (date: Date | string): string => {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  return d.toLocaleString('en-GB', { timeZone: EGYPT_TIMEZONE });
+};
+
+/** Format a date to Egyptian time only (e.g. "02:09 AM") */
+export const formatEgyptTime = (date: Date | string): string => {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  return d.toLocaleTimeString('en-US', { timeZone: EGYPT_TIMEZONE, hour: '2-digit', minute: '2-digit' });
+};
+
+/** Get current date as YYYY-MM-DD string in Egyptian timezone */
+export const getEgyptDateStr = (): string => {
+  const now = new Date();
+  const parts = now.toLocaleDateString('en-CA', { timeZone: EGYPT_TIMEZONE }).split('/'); // en-CA gives YYYY-MM-DD
+  return parts.join('-'); // Already YYYY-MM-DD from en-CA
+};
+
+/** Get current ISO string adjusted to Egypt time (for DB saves) */
+export const getEgyptISOString = (): string => {
+  return new Date().toLocaleString('sv-SE', { timeZone: EGYPT_TIMEZONE }).replace(' ', 'T');
+};
+
 // Helper to generate temporary IDs (Integers only)
 export const generateTempId = () => Math.floor(100000 + Math.random() * 900000).toString();
 
