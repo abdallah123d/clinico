@@ -478,19 +478,19 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
             {latestEnc && (latestEnc.bp_systolic || latestEnc.heart_rate || latestEnc.temperature || latestEnc.rbs || latestEnc.respiratory_rate) && (
                 <div className="px-4 py-2 bg-gradient-to-r from-sky-50 to-teal-50 border-t border-b border-sky-100 flex flex-wrap items-center gap-3 text-[11px]">
                     {latestEnc.bp_systolic && latestEnc.bp_diastolic && (
-                        <span className="flex items-center gap-1 font-medium text-rose-600"><Activity size={10} /> BP: {latestEnc.bp_systolic}/{latestEnc.bp_diastolic}</span>
+                        <span className={isDangerousVital('bp_systolic', latestEnc.bp_systolic) || isDangerousVital('bp_diastolic', latestEnc.bp_diastolic) ? "flex items-center gap-1 font-bold text-red-700 bg-red-100 px-1.5 py-0.5 rounded animate-pulse" : "flex items-center gap-1 font-medium text-emerald-600"}><Activity size={10} /> BP: {latestEnc.bp_systolic}/{latestEnc.bp_diastolic}</span>
                     )}
                     {latestEnc.heart_rate && (
-                        <span className="flex items-center gap-1 font-medium text-red-500"><Heart size={10} /> HR: {latestEnc.heart_rate}</span>
+                        <span className={isDangerousVital('heart_rate', latestEnc.heart_rate) ? "flex items-center gap-1 font-bold text-red-700 bg-red-100 px-1.5 py-0.5 rounded animate-pulse" : "flex items-center gap-1 font-medium text-emerald-600"}><Heart size={10} /> HR: {latestEnc.heart_rate}</span>
                     )}
                     {latestEnc.temperature && (
-                        <span className="flex items-center gap-1 font-medium text-orange-500"><Thermometer size={10} /> T: {latestEnc.temperature}°C</span>
+                        <span className={isDangerousVital('temperature', latestEnc.temperature) ? "flex items-center gap-1 font-bold text-red-700 bg-red-100 px-1.5 py-0.5 rounded animate-pulse" : "flex items-center gap-1 font-medium text-emerald-600"}><Thermometer size={10} /> T: {latestEnc.temperature}°C</span>
                     )}
                     {latestEnc.rbs && (
-                        <span className="flex items-center gap-1 font-medium text-purple-600"><Droplet size={10} /> RBS: {latestEnc.rbs}</span>
+                        <span className={isDangerousVital('rbs', latestEnc.rbs) ? "flex items-center gap-1 font-bold text-red-700 bg-red-100 px-1.5 py-0.5 rounded animate-pulse" : "flex items-center gap-1 font-medium text-emerald-600"}><Droplet size={10} /> RBS: {latestEnc.rbs}</span>
                     )}
                     {latestEnc.respiratory_rate && (
-                        <span className="flex items-center gap-1 font-medium text-teal-600">RSP: {latestEnc.respiratory_rate}</span>
+                        <span className={isDangerousVital('respiratory_rate', latestEnc.respiratory_rate) ? "flex items-center gap-1 font-bold text-red-700 bg-red-100 px-1.5 py-0.5 rounded animate-pulse" : "flex items-center gap-1 font-medium text-emerald-600"}>RSP: {latestEnc.respiratory_rate}</span>
                     )}
                     {latestEnc.body_weight && (
                         <span className="flex items-center gap-1 font-medium text-slate-600">Wt: {latestEnc.body_weight}kg</span>
