@@ -217,6 +217,22 @@ const ChipArray = ({ field, color = 'blue', presets, showPresetState, setShowPre
         </div>
     );
 };
+// ── Vitals Helper ────────────────────────────────────────────────────────────
+export const isDangerousVital = (type: string, value: string | number | undefined): boolean => {
+    if (!value || value === '') return false;
+    const num = Number(value);
+    if (isNaN(num)) return false;
+
+    switch (type) {
+        case 'bp_systolic': return num < 90 || num > 160;
+        case 'bp_diastolic': return num < 60 || num > 100;
+        case 'heart_rate': return num < 60 || num > 100;
+        case 'temperature': return num < 35.0 || num > 38.0;
+        case 'rbs': return num < 70 || num > 200;
+        case 'respiratory_rate': return num < 12 || num > 20;
+        default: return false;
+    }
+};
 
 export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
     patientId, patientName, phoneNumber, clinicId, mode = 'full', doctorId, onLoadVisit
@@ -508,11 +524,31 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                                 <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 text-[11px] w-full pr-4">
                                     <span className="font-semibold text-slate-700 whitespace-nowrap">{formatEgyptDate(enc.encounter_date)}</span>
                                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-400">
-                                        {enc.bp_systolic && enc.bp_diastolic && <span>BP:{enc.bp_systolic}/{enc.bp_diastolic}</span>}
-                                        {enc.heart_rate && <span>HR:{enc.heart_rate}</span>}
-                                        {enc.temperature && <span>T:{enc.temperature}</span>}
-                                        {enc.rbs && <span>RBS:{enc.rbs}</span>}
-                                        {enc.respiratory_rate && <span>RSP:{enc.respiratory_rate}</span>}
+                                        {enc.bp_systolic && enc.bp_diastolic && (
+                                            <span className={isDangerousVital('bp_systolic', enc.bp_systolic) || isDangerousVital('bp_diastolic', enc.bp_diastolic) ? 'bg-red-100 text-red-700 animate-pulse font-bold px-1 rounded' : ''}>
+                                                BP:{enc.bp_systolic}/{enc.bp_diastolic}
+                                            </span>
+                                        )}
+                                        {enc.heart_rate && (
+                                            <span className={isDangerousVital('heart_rate', enc.heart_rate) ? 'bg-red-100 text-red-700 animate-pulse font-bold px-1 rounded' : ''}>
+                                                HR:{enc.heart_rate}
+                                            </span>
+                                        )}
+                                        {enc.temperature && (
+                                            <span className={isDangerousVital('temperature', enc.temperature) ? 'bg-red-100 text-red-700 animate-pulse font-bold px-1 rounded' : ''}>
+                                                T:{enc.temperature}
+                                            </span>
+                                        )}
+                                        {enc.rbs && (
+                                            <span className={isDangerousVital('rbs', enc.rbs) ? 'bg-red-100 text-red-700 animate-pulse font-bold px-1 rounded' : ''}>
+                                                RBS:{enc.rbs}
+                                            </span>
+                                        )}
+                                        {enc.respiratory_rate && (
+                                            <span className={isDangerousVital('respiratory_rate', enc.respiratory_rate) ? 'bg-red-100 text-red-700 animate-pulse font-bold px-1 rounded' : ''}>
+                                                RSP:{enc.respiratory_rate}
+                                            </span>
+                                        )}
                                         {enc.body_weight && <span>Wt:{enc.body_weight}kg</span>}
                                     </div>
                                 </div>
