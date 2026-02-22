@@ -489,10 +489,10 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
               type="button"
               onMouseDown={(e) => e.preventDefault()} // Prevents focus loss from textarea
               onClick={(e) => handleClearField(e, setHistory)}
-              className="absolute top-2 right-14 z-30 p-2 bg-white text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-all border border-slate-200 shadow-sm"
+              className="absolute bottom-2 right-3 z-30 p-1.5 bg-slate-50 text-slate-400 hover:text-red-600 hover:bg-red-100 rounded-md transition-all border border-slate-200 shadow-sm opacity-50 hover:opacity-100 focus:opacity-100"
               title="Clear History"
             >
-              <X size={16} />
+              <Trash2 size={14} />
             </button>
           )}
           <MiniAudioRecorder
@@ -666,10 +666,10 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={(e) => handleClearField(e, setMedications)}
-                className="absolute top-2 right-14 z-30 p-2 bg-white text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-all border border-slate-200 shadow-sm"
+                className="absolute bottom-2 right-3 z-30 p-1.5 bg-slate-50 text-slate-400 hover:text-red-600 hover:bg-red-100 rounded-md transition-all border border-slate-200 shadow-sm opacity-50 hover:opacity-100 focus:opacity-100"
                 title="Clear Medications"
               >
-                <X size={16} />
+                <Trash2 size={14} />
               </button>
             )}
             <MiniAudioRecorder
@@ -849,10 +849,10 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={(e) => handleClearField(e, setInstructions)}
-                className="absolute top-2 right-14 z-30 p-2 bg-white text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-all border border-slate-200 shadow-sm"
+                className="absolute bottom-2 right-3 z-30 p-1.5 bg-slate-50 text-slate-400 hover:text-red-600 hover:bg-red-100 rounded-md transition-all border border-slate-200 shadow-sm opacity-50 hover:opacity-100 focus:opacity-100"
                 title="Clear Instructions"
               >
-                <X size={16} />
+                <Trash2 size={14} />
               </button>
             )}
             <MiniAudioRecorder
