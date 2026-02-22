@@ -324,8 +324,8 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
       {/* Compact Vitals Input Row */}
       {vitals && setVitals && (
         <div className="mb-4 p-3 bg-gradient-to-r from-sky-50 to-teal-50 rounded-lg border border-sky-100">
-          <div className="grid grid-cols-3 sm:grid-cols-7 gap-2">
-            <div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
+            <div className="col-span-2 sm:col-span-2 md:col-span-2">
               <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">BP (S/D)</label>
               <div className="flex gap-1">
                 <input type="number" value={vitals.bp_systolic} onChange={e => setVitals({ ...vitals, bp_systolic: e.target.value })} placeholder="120" className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:ring-1 focus:ring-medical-400 outline-none bg-white" />

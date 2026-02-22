@@ -410,7 +410,7 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                         <div className="text-sm font-semibold text-slate-800 truncate">
                             {profile?.full_name || patientName || `Patient #${patientId}`}
                         </div>
-                        <div className="flex items-center gap-1.5 mt-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                             {age !== null && (
                                 <span className="px-2 py-0.5 bg-blue-100 border border-blue-200 rounded-full text-[11px] font-bold text-blue-700">
                                     {age}y
@@ -431,7 +431,7 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                 </div>
 
                 {/* Quick badges */}
-                <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end mt-2 sm:mt-0">
                     {profile?.blood_type && (
                         <span className="px-2 py-0.5 bg-red-50 border border-red-200 rounded-full text-[10px] font-bold text-red-600 flex items-center gap-1">
                             <Droplet size={8} /> {profile.blood_type}
@@ -503,9 +503,9 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                                 onClick={() => setExpandedVisitId(expandedVisitId === enc.id ? null : enc.id)}
                                 className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-white transition-colors text-left"
                             >
-                                <div className="flex items-center gap-4 text-[11px]">
-                                    <span className="font-semibold text-slate-700">{formatEgyptDate(enc.encounter_date)}</span>
-                                    <div className="flex items-center gap-2 text-slate-400">
+                                <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 text-[11px] w-full pr-4">
+                                    <span className="font-semibold text-slate-700 whitespace-nowrap">{formatEgyptDate(enc.encounter_date)}</span>
+                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-400">
                                         {enc.bp_systolic && enc.bp_diastolic && <span>BP:{enc.bp_systolic}/{enc.bp_diastolic}</span>}
                                         {enc.heart_rate && <span>HR:{enc.heart_rate}</span>}
                                         {enc.temperature && <span>T:{enc.temperature}</span>}
