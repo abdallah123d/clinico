@@ -238,7 +238,8 @@ export const dbService = {
 
     try {
       const { data, error } = await supabase.rpc('save_patient_encounter', {
-        p_patient_id: parseInt(record.patientId, 10),
+        p_patient_id: Number(record.patientId),
+        p_patient_name: record.patientName || 'Unknown Patient',
         p_doctor_id: record.doctorId,
         p_medications: record.medications,
         p_history: record.history,

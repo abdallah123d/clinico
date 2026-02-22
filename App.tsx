@@ -328,7 +328,7 @@ const App: React.FC = () => {
       const currentClinic = user!.clinics?.find(c => c.id === activeClinicId);
       const doctorId = currentClinic?.doctorId || user!.id;
       const { data, error } = await supabase.rpc('save_vitals_only', {
-        p_patient_id: parseInt(patientIdInput, 10),
+        p_patient_id: Number(patientIdInput),
         p_doctor_id: doctorId,
         p_clinic_id: activeClinicId || null,
         p_bp_systolic: vitals.bp_systolic ? parseInt(vitals.bp_systolic) : null,
