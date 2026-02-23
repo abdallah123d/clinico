@@ -25,7 +25,7 @@ let saveUrl = localStorage.getItem(STORAGE_KEY_SAVE_URL) || '';
 let receptionUrl = localStorage.getItem(STORAGE_KEY_RECEPTION_URL) || '';
 let reservationUrl = localStorage.getItem(STORAGE_KEY_RESERVATION_URL) || '';
 let photosUrl = localStorage.getItem(STORAGE_KEY_PHOTOS_URL) || '';
-let transcriptionUrl = localStorage.getItem(STORAGE_KEY_TRANSCRIPTION_URL) || '';
+let transcriptionUrl = localStorage.getItem(STORAGE_KEY_TRANSCRIPTION_URL) || 'https://medscripeai.rooyai.com/webhook/15fdd4ab-de32-4bfc-aed5-cda283520388';
 
 // Initialize Client
 let supabase: SupabaseClient | null = null;

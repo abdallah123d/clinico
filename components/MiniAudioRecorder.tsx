@@ -18,11 +18,11 @@ export const MiniAudioRecorder: React.FC<MiniAudioRecorderProps> = ({ onRecordin
     try {
       // 1. Get High Quality Audio Stream
       const stream = await navigator.mediaDevices.getUserMedia(getAudioConstraints());
-      
+
       // 2. Best MIME type for device
       const mimeType = getSupportedMimeType();
       const options = mimeType ? { mimeType } : undefined;
-      
+
       const mediaRecorder = new MediaRecorder(stream, options);
       mediaRecorderRef.current = mediaRecorder;
       chunksRef.current = [];
@@ -36,24 +36,34 @@ export const MiniAudioRecorder: React.FC<MiniAudioRecorderProps> = ({ onRecordin
       mediaRecorder.onstop = async () => {
         const finalType = mediaRecorder.mimeType || mimeType || 'audio/webm';
         const blob = new Blob(chunksRef.current, { type: finalType });
-        
+
         // Stop all tracks (Crucial for mobile battery/privacy light)
         stream.getTracks().forEach(track => track.stop());
-        
+
+        // Validate blob size to prevent instantaneous empty submissions
+        if (blob.size < 1000) {
+          console.warn('Recording size too small:', blob.size);
+          alert('Recording is too short or empty. Please try speaking longer.');
+          setRecorderState(RecorderState.IDLE);
+          return;
+        }
+
         // Process
         handleProcess(blob);
       };
 
       mediaRecorder.start(100);
       setRecorderState(RecorderState.RECORDING);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error accessing microphone:', err);
-      alert('Could not access microphone. Please check permissions.');
+      alert(`Could not access microphone: ${err.message || 'Please check permissions.'}`);
     }
   };
 
   const stopRecording = () => {
     if (mediaRecorderRef.current && recorderState === RecorderState.RECORDING) {
+      // Ensure any pending data is flushed before stopping
+      try { mediaRecorderRef.current.requestData(); } catch (e) { }
       mediaRecorderRef.current.stop();
       // State changes to processing in onstop -> handleProcess
     }
@@ -63,7 +73,7 @@ export const MiniAudioRecorder: React.FC<MiniAudioRecorderProps> = ({ onRecordin
     setRecorderState(RecorderState.PROCESSING);
     try {
       const data = await processAudio(blob);
-      
+
       // Combine all returned fields into one string since the user selected a specific field
       const combinedText = [data.history, data.medications, data.instructions]
         .filter(t => t && t.trim().length > 0)
@@ -81,9 +91,9 @@ export const MiniAudioRecorder: React.FC<MiniAudioRecorderProps> = ({ onRecordin
         setRecorderState(RecorderState.IDLE);
       }, 1500);
 
-    } catch (e) {
-      console.error(e);
-      alert("Failed to transcribe.");
+    } catch (e: any) {
+      console.error('Transcription error:', e);
+      alert(`Failed to transcribe: ${e.message || String(e)}`);
       setRecorderState(RecorderState.IDLE);
     }
   };
