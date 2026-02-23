@@ -453,14 +453,17 @@ export const dbService = {
     }
   },
   /**
-   * Sets the doctor's display name (One-time operation).
+   * Sets the doctor's display name and optional qualification.
    */
-  setDoctorDisplayName: async (name: string): Promise<{ success: boolean; message: string }> => {
+  setDoctorDisplayName: async (name: string, qualification?: string): Promise<{ success: boolean; message: string }> => {
     const supabase = getSupabaseClient();
     if (!supabase) return { success: false, message: "Supabase client not initialized" };
 
     try {
-      const { data, error } = await supabase.rpc('set_doctor_display_name', { p_name: name });
+      const { data, error } = await supabase.rpc('set_doctor_display_name', {
+        p_name: name,
+        p_qualification: qualification || null
+      });
       if (error) throw error;
       return data; // { success: boolean, message: string }
     } catch (error: any) {
@@ -470,9 +473,9 @@ export const dbService = {
   },
 
   /**
-   * Gets the doctor's display name.
+   * Gets the doctor's display name and qualification.
    */
-  getDoctorDisplayName: async (): Promise<{ found: boolean; name?: string }> => {
+  getDoctorDisplayName: async (): Promise<{ found: boolean; name?: string; qualification?: string }> => {
     const supabase = getSupabaseClient();
     if (!supabase) return { found: false };
 
@@ -482,6 +485,23 @@ export const dbService = {
       return data; // { found: boolean, name?: string }
     } catch (error) {
       // console.warn("RPC Get Name Error (might be not set yet):", error);
+      return { found: false };
+    }
+  },
+
+  /**
+   * Gets a specific doctor's display name and qualification by their ID.
+   */
+  getDoctorProfileInfo: async (doctorId: string): Promise<{ found: boolean; name?: string; qualification?: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { found: false };
+
+    try {
+      const { data, error } = await supabase.rpc('get_doctor_profile_info', { p_doctor_id: doctorId });
+      if (error) throw error;
+      return data;
+    } catch (error) {
+      console.warn("RPC Get Doctor Profile Info Error:", error);
       return { found: false };
     }
   },
@@ -699,6 +719,22 @@ export const dbService = {
     } catch (error: any) {
       console.error("RPC Remove Clinic Head Error:", error);
       return { success: false, message: error.message };
+    }
+  },
+
+  /**
+   * Get Clinic Details for Printing Invoice
+   */
+  getClinicDetailsForInvoice: async (clinicId: string): Promise<{ success: boolean; address?: string; phone?: string; location?: string; active_days?: string[] }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false };
+    try {
+      const { data, error } = await supabase.rpc('get_clinic_details_for_invoice', { p_clinic_id: clinicId });
+      if (error) throw error;
+      return data;
+    } catch (e: any) {
+      console.error("RPC Get Clinic Details For Invoice Error:", e);
+      return { success: false };
     }
   },
 

@@ -290,6 +290,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
         const invoiceData = {
           id: result.invoice_id || result.id,
           patient_id: typeof apt.patientId === 'string' ? parseInt(apt.patientId) : apt.patientId,
+          doctor_id: doctorId,
+          clinic_id: clinicId,
           patient_name: result.patient_name || apt.name || '',
           patient_phone: result.patient_phone || apt.phoneNumber || '',
           doctor_name: result.doctor_name || '',
