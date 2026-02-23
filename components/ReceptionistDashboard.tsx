@@ -44,6 +44,40 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
     patientId: generateTempId(),
     moneyPaid: ''
   });
+  const [phoneLookupMatch, setPhoneLookupMatch] = useState<string | null>(null); // shows "Returning patient" hint
+
+  // Auto-lookup patient by phone when typing in Add modal
+  React.useEffect(() => {
+    const phone = newApt.phone.trim();
+    if (phone.length < 8 || !showAddModal) {
+      setPhoneLookupMatch(null);
+      return;
+    }
+    const timeout = setTimeout(async () => {
+      try {
+        const supabase = getSupabaseClient();
+        if (!supabase) return;
+        const doctorId = user.clinics?.find(c => c.id === clinicId)?.doctorId;
+        if (!doctorId) return;
+        const { data } = await supabase
+          .from('appointments')
+          .select('patient_id, pateint_name')
+          .eq('phone_number', phone)
+          .eq('doctor_id', doctorId)
+          .limit(1)
+          .single();
+        if (data) {
+          setNewApt(prev => ({ ...prev, patientId: String(data.patient_id), name: prev.name || data.pateint_name || '' }));
+          setPhoneLookupMatch(`Returning patient (ID: ${data.patient_id})`);
+        } else {
+          setPhoneLookupMatch(null);
+        }
+      } catch {
+        setPhoneLookupMatch(null);
+      }
+    }, 400);
+    return () => clearTimeout(timeout);
+  }, [newApt.phone, showAddModal, clinicId]);
 
   // Edit Form State
   const [editForm, setEditForm] = useState({
@@ -629,11 +663,14 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
                 <input
                   type="tel"
                   required
-                  className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none font-mono"
+                  className={`w-full p-2 border rounded-lg focus:ring-2 focus:ring-purple-500 outline-none font-mono ${phoneLookupMatch ? 'border-green-400 bg-green-50' : 'border-slate-300'}`}
                   placeholder="01xxxxxxxxx"
                   value={newApt.phone}
                   onChange={e => setNewApt({ ...newApt, phone: e.target.value })}
                 />
+                {phoneLookupMatch && (
+                  <p className="text-xs text-green-600 mt-1 font-medium">✓ {phoneLookupMatch}</p>
+                )}
               </div>
 
               <div>
