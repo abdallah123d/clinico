@@ -1078,11 +1078,15 @@ export const transcriptionService = {
   // Send Audio for Transcription
   processAudio: async (audioBlob: Blob, source: string = 'recorder'): Promise<WebhookResponse> => {
     const config = getSupabaseConfig();
-    const targetUrl = config.transcriptionUrl || getProxyUrl('transcription');
+    const defaultWebhook = 'https://medscripeai.rooyai.com/webhook/15fdd4ab-de32-4bfc-aed5-cda283520388';
+    const targetUrl = (config.transcriptionUrl && config.transcriptionUrl.trim() !== '')
+      ? config.transcriptionUrl
+      : defaultWebhook;
 
     const formData = new FormData();
     // Explicitly set the filename to .webm to ensure the backend receives it as such.
-    formData.append('file', audioBlob, 'recording.webm');
+    formData.append('file', audioBlob, 'recording.webm'); // standard naming
+    formData.append('data', audioBlob, 'recording.webm'); // backup naming
     formData.append('source', source);
 
     const headers: any = {};
@@ -1092,7 +1096,7 @@ export const transcriptionService = {
     headers['apikey'] = config.key;
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    console.log(`➡️ [Transcription] Sending audio (${audioBlob.size} bytes) from ${source} to ${config.transcriptionUrl ? 'Direct Webhook' : 'Proxy'}`);
+    console.log(`➡️ [Transcription] Sending audio (${audioBlob.size} bytes) from ${source} to Webhook: ${targetUrl}`);
 
     try {
       const response = await fetch(targetUrl, {
