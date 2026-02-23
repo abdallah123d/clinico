@@ -119,8 +119,6 @@ export const DEFAULT_WHATSAPP_TEMPLATE = `*{ClinicName}*
 *التعليمات الطبية:*
 {Instructions}
 
-*التشخيص:* {Diagnosis}
-
 نرجو لك الشفاء العاجل! تذكر أن صحتك هي أولوية بالنسبة لنا، ولا تتردد في التواصل معنا لأي استفسار.
 
 *عنوان العيادة:* {ClinicAddress}
