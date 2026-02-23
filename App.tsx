@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { User, PatientRecord, WebhookResponse, Appointment, Clinic } from './types';
 import { dbService, transcriptionService } from './services/api';
-import { offlineService } from './services/offlineService';
+import { syncService } from './services/syncService';
 import { getSupabaseClient } from './services/supabaseAuth';
 import { tierService, TierData, FeatureFlags } from './services/tierService';
 import { AppointmentSidebar } from './components/AppointmentSidebar';
@@ -75,8 +75,37 @@ const App: React.FC = () => {
       if (!data?.session?.user) return;
 
       const sessionUser = data.session.user;
+
+      // OFFLINE RESTORE BYPASS
+      if (!navigator.onLine) {
+        try {
+          const cachedRaw = localStorage.getItem('mediscribe_cached_role');
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw);
+            setUser({
+              id: sessionUser.id,
+              email: sessionUser.email || '',
+              name: sessionUser.user_metadata?.name || sessionUser.email?.split('@')[0] || '',
+              role: cached.role,
+              clinics: cached.clinics || [],
+              activeClinicId: cached.clinics?.[0]?.id || undefined
+            });
+            return;
+          }
+        } catch (e) {
+          console.warn("Failed to load offline cached role", e);
+        }
+      }
+
+      // ONLINE FETCH
       supabase.rpc('get_user_role').then(({ data: roleData, error: roleError }) => {
         if (roleError || !roleData?.found) return;
+
+        // Cache for offline
+        localStorage.setItem('mediscribe_cached_role', JSON.stringify({
+          role: roleData.role,
+          clinics: roleData.clinics
+        }));
 
         setUser({
           id: sessionUser.id,
@@ -121,7 +150,7 @@ const App: React.FC = () => {
 
   useEffect(() => {
     // Initial count
-    setOfflinePendingCount(offlineService.getQueueCount());
+    setOfflinePendingCount(syncService.getQueueCount());
 
     const handleOnline = () => {
       setIsOnline(true);
@@ -132,7 +161,7 @@ const App: React.FC = () => {
     const handleOffline = () => setIsOnline(false);
 
     // Custom event to update count from other components
-    const handleQueueUpdate = () => setOfflinePendingCount(offlineService.getQueueCount());
+    const handleQueueUpdate = () => setOfflinePendingCount(syncService.getQueueCount());
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -146,27 +175,18 @@ const App: React.FC = () => {
   }, []);
 
   const syncOfflineData = async () => {
-    const queue = offlineService.getQueue();
-    if (queue.length === 0) return;
+    if (syncService.getQueueCount() === 0) return;
 
-    let syncedCount = 0;
-    // Iterate and sync
-    for (const record of queue) {
-      try {
-        const result = await dbService.savePatientEncounter(record);
-        if (result.success) {
-          offlineService.removeFromQueue(record);
-          syncedCount++;
-        }
-      } catch (err) {
-        console.error('Sync failed for record:', record.patientId);
-      }
+    const result = await syncService.processSyncQueue();
+
+    // Update count immediately
+    setOfflinePendingCount(syncService.getQueueCount());
+
+    if (result.success > 0) {
+      alert(`Synced ${result.success} offline records successfully!`);
     }
-
-    // Update count
-    setOfflinePendingCount(offlineService.getQueueCount());
-    if (syncedCount > 0) {
-      alert(`Synced ${syncedCount} offline records successfully!`);
+    if (result.failed > 0 && navigator.onLine) {
+      console.warn(`[Sync] ${result.failed} records failed to sync. Will retry later.`);
     }
   };
 
@@ -440,10 +460,7 @@ const App: React.FC = () => {
       // Offline / Network Error Handling
       // Check navigator.onLine or error message implies network failure
       if (!navigator.onLine || error.message?.toLowerCase().includes('fetch') || error.message?.toLowerCase().includes('network') || error.message?.toLowerCase().includes('failed to fetch')) {
-        offlineService.saveToQueue({ ...recordData, status: 'offline-pending' });
-
-        // Dispatch event to update header count immediately
-        window.dispatchEvent(new Event('offline-queue-updated'));
+        syncService.addToQueue(recordData);
 
         alert("⚠️ You are OFFLINE. Record saved to local queue. It will sync automatically when connection is restored.");
         resetForm();

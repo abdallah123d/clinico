@@ -1,6 +1,7 @@
 
 import { PatientRecord, WebhookResponse, Appointment, ReceptionistActionPayload } from '../types';
 import { supabaseAuthService, getSupabaseConfig, getSupabaseClient } from './supabaseAuth';
+import { syncService } from './syncService';
 
 // ****************************************************************************
 // ******************* PROXY CONFIGURATION ************************************
@@ -275,6 +276,12 @@ export const dbService = {
    * Fetches daily appointments via Supabase RPC.
    */
   getDailyAppointments: async (doctorId: string, doctorEmail: string, userRole: string, clinicId?: string, date?: string): Promise<Appointment[]> => {
+    // OFFLINE FALLBACK
+    if (!navigator.onLine) {
+      console.log("[Appointments] Offline: Loading from cache");
+      return syncService.getCachedAppointments();
+    }
+
     const supabase = getSupabaseClient();
     if (!supabase) {
       console.warn("Supabase client not initialized");
@@ -327,6 +334,10 @@ export const dbService = {
         };
       });
 
+      // Cache the appointments and kick off background prefetch
+      syncService.cacheDailyAppointments(mapped);
+      syncService.prefetchPatientData(mapped, userRole === 'doctor' ? doctorId : undefined);
+
       return mapped;
 
     } catch (error) {
@@ -366,6 +377,12 @@ export const dbService = {
    * Supports search by Patient ID, Date, or Phone Number.
    */
   getRecordsByPatientId: async (patientId: string | number, doctorId?: string | null, date?: string, phoneNumber?: string, clinicId?: string): Promise<PatientRecord[]> => {
+    // OFFLINE FALLBACK
+    if (!navigator.onLine && patientId) {
+      console.log(`[History] Offline: Loading history for patient ${patientId} from cache`);
+      return syncService.getCachedRecords(patientId);
+    }
+
     const supabase = getSupabaseClient();
     if (!supabase) {
       console.warn("Supabase client not initialized");
@@ -834,6 +851,12 @@ export const dbService = {
    * Get patient profile for a given patient_id (scoped to current doctor).
    */
   getPatientProfile: async (patientId: number | string, doctorId?: string): Promise<any> => {
+    // OFFLINE FALLBACK
+    if (!navigator.onLine) {
+      console.log(`[Profile] Offline: Loading profile for patient ${patientId} from cache`);
+      return syncService.getCachedProfile(patientId) || { found: false };
+    }
+
     const supabase = getSupabaseClient();
     if (!supabase) return { found: false };
     try {
