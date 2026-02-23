@@ -1087,12 +1087,10 @@ export const transcriptionService = {
 
     const headers: any = {};
 
-    // Only add Supabase auth headers if we are falling back to the Supabase proxy
-    if (!config.transcriptionUrl) {
-      const token = await supabaseAuthService.getSessionToken();
-      headers['apikey'] = config.key;
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-    }
+    // Always append auth tokens for extra security, even for direct webhook
+    const token = await supabaseAuthService.getSessionToken();
+    headers['apikey'] = config.key;
+    if (token) headers['Authorization'] = `Bearer ${token}`;
 
     console.log(`➡️ [Transcription] Sending audio (${audioBlob.size} bytes) from ${source} to ${config.transcriptionUrl ? 'Direct Webhook' : 'Proxy'}`);
 
