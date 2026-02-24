@@ -1,8 +1,13 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { User } from '../types';
 
-// Default credentials (Hardcoded for this project)
-const SUPABASE_URL = 'https://pjniksxdemjbvqhjqvrr.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBqbmlrc3hkZW1qYnZxaGpxdnJyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgzMTQ2MjksImV4cCI6MjA4Mzg5MDYyOX0.RVrdVCanabkFvPiD5AapPvDtg-U_VJOWDo2fmjdYgvA';
+// Credentials pulled from Environment Variables (.env)
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  console.error("🚨 Supabase Configuration Missing! Please ensure you have a .env file with VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY set.");
+}
 
 // Webhooks (Hardcoded)
 const transcriptionUrl = 'https://medscripeai.rooyai.com/webhook/15fdd4ab-de32-4bfc-aed5-cda283520388';
@@ -11,7 +16,9 @@ const transcriptionUrl = 'https://medscripeai.rooyai.com/webhook/15fdd4ab-de32-4
 let supabase: SupabaseClient | null = null;
 
 try {
-  supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+    supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
 } catch (e) {
   console.warn("Initial Supabase client creation failed (likely invalid URL).");
 }

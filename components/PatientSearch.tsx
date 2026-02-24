@@ -3,6 +3,7 @@ import { Search, Loader2, MessageCircle, ChevronDown, ChevronRight } from 'lucid
 import { dbService } from '../services/api';
 import { PatientRecord, User } from '../types';
 import { formatPhoneForDisplay, formatPhoneForWA, formatEgyptDate } from '../utils/helpers';
+import toast from 'react-hot-toast';
 
 interface PatientSearchProps {
   user: User;
@@ -26,7 +27,7 @@ export const PatientSearch: React.FC<PatientSearchProps> = ({ user, onSelectReco
     const phoneTrimmed = searchPhone.trim();
 
     if (!idTrimmed && !dateTrimmed && !phoneTrimmed) {
-      alert("Please enter a Patient ID, Date, or Phone Number.");
+      toast.error("Please enter a Patient ID, Date, or Phone Number.");
       return;
     }
 
@@ -34,7 +35,7 @@ export const PatientSearch: React.FC<PatientSearchProps> = ({ user, onSelectReco
     if (idTrimmed) {
       const idInt = parseInt(idTrimmed, 10);
       if (isNaN(idInt) || !/^\d+$/.test(idTrimmed)) {
-        alert("Patient ID must be a valid integer number.");
+        toast.error("Patient ID must be a valid integer number.");
         return;
       }
     }
@@ -58,7 +59,7 @@ export const PatientSearch: React.FC<PatientSearchProps> = ({ user, onSelectReco
 
     } catch (err) {
       console.error(err);
-      alert("Failed to retrieve records. Check Webhook configuration.");
+      toast.error("Failed to retrieve records. Check Webhook configuration.");
     } finally {
       setSearching(false);
     }

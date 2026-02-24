@@ -17,6 +17,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { LoginScreen } from './components/LoginScreen';
 import { DoctorClinicPanel } from './components/DoctorClinicPanel';
 import { PatientProfilePanel } from './components/PatientProfilePanel';
+import toast, { Toaster } from 'react-hot-toast';
 
 const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
@@ -183,7 +184,7 @@ const App: React.FC = () => {
     setOfflinePendingCount(syncService.getQueueCount());
 
     if (result.success > 0) {
-      alert(`Synced ${result.success} offline records successfully!`);
+      toast.success(`Synced ${result.success} offline records successfully!`);
     }
     if (result.failed > 0 && navigator.onLine) {
       console.warn(`[Sync] ${result.failed} records failed to sync. Will retry later.`);
@@ -338,7 +339,7 @@ const App: React.FC = () => {
 
   const handleSaveVitals = async () => {
     if (!patientIdInput) {
-      alert('Please enter a Patient ID first.');
+      toast.error('Please enter a Patient ID first.');
       return;
     }
     setVitalsLoading(true);
@@ -362,9 +363,9 @@ const App: React.FC = () => {
         p_hba1c: vitals.hba1c ? parseFloat(vitals.hba1c) : null
       });
       if (error) throw error;
-      alert('✅ Vitals saved successfully!');
+      toast.success('✅ Vitals saved successfully!');
     } catch (err: any) {
-      alert(`Error saving vitals: ${err.message}`);
+      toast.error(`Error saving vitals: ${err.message}`);
     } finally {
       setVitalsLoading(false);
     }
@@ -372,19 +373,19 @@ const App: React.FC = () => {
 
   const handleConfirmAndSave = async () => {
     if (!patientIdInput) {
-      alert("Please enter a Patient ID for this record.");
+      toast.error("Please enter a Patient ID for this record.");
       return;
     }
 
     const patientIdInt = parseInt(patientIdInput, 10);
     if (isNaN(patientIdInt)) {
-      alert("Patient ID must be an integer.");
+      toast.error("Patient ID must be an integer.");
       return;
     }
 
     // Phone Validation
     if (phoneNumber && !isValidPhone(phoneNumber)) {
-      alert("Invalid Phone Number Format. Expected 7 to 15 digits (e.g. +1234567890 or 01xxxxxxxxx).");
+      toast.error("Invalid Phone Number Format. Expected 7 to 15 digits (e.g. +1234567890 or 01xxxxxxxxx).");
       return;
     }
 
@@ -451,7 +452,7 @@ const App: React.FC = () => {
       ${webhookSuccess ? '✅ Webhook: Sent Successfully' : (isOnline ? '⚠️ Webhook: Failed (Data is safe in DB)' : '⚠️ Webhook: Skipped (Offline)')}
       `;
 
-      alert(statusMsg);
+      toast.success(statusMsg, { duration: 4000 });
       resetForm();
 
     } catch (error: any) {
@@ -462,7 +463,7 @@ const App: React.FC = () => {
       if (!navigator.onLine || error.message?.toLowerCase().includes('fetch') || error.message?.toLowerCase().includes('network') || error.message?.toLowerCase().includes('failed to fetch')) {
         syncService.addToQueue(recordData);
 
-        alert("⚠️ You are OFFLINE. Record saved to local queue. It will sync automatically when connection is restored.");
+        toast.error("⚠️ You are OFFLINE. Record saved to local queue. It will sync automatically when connection is restored.", { duration: 6000 });
         resetForm();
 
         // If appointment selected, mark as completed locally too?
@@ -472,7 +473,7 @@ const App: React.FC = () => {
         return;
       }
 
-      alert(`Error processing record: ${error.message}`);
+      toast.error(`Error processing record: ${error.message}`);
     } finally {
       setLoading(false);
     }
@@ -487,13 +488,19 @@ const App: React.FC = () => {
   const canGoNext = appointments.length > 0 && (selectedAppointmentId === undefined || currentIndex < appointments.length - 1);
 
   if (!user) {
-    return <LoginScreen onLoginSuccess={setUser} />;
+    return (
+      <>
+        <Toaster position="bottom-right" reverseOrder={false} />
+        <LoginScreen onLoginSuccess={setUser} />
+      </>
+    );
   }
 
   // --- RECEPTIONIST VIEW ---
   if (user.role === 'receptionist') {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col relative">
+        <Toaster position="bottom-right" reverseOrder={false} />
         <Header
           user={user}
           currentDate={currentDate}
@@ -524,6 +531,7 @@ const App: React.FC = () => {
   if (user.role === 'head') {
     return (
       <div className="min-h-screen bg-slate-900 flex flex-col relative">
+        <Toaster position="bottom-right" reverseOrder={false} />
         <Header
           user={user}
           currentDate={currentDate}
@@ -548,6 +556,7 @@ const App: React.FC = () => {
   // --- DOCTOR VIEW ---
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col relative">
+      <Toaster position="bottom-right" reverseOrder={false} />
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} tierData={tierData} onTierRefresh={() => tierService.getDoctorTier(true).then(td => setTierData(td))} />}
       {enabledFeatures.stats_dashboard && showStats && <StatsDashboard onClose={() => setShowStats(false)} clinicId={activeClinicId} />}
 

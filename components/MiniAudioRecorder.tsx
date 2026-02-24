@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Mic, Square, Loader2, Check } from 'lucide-react';
 import { RecorderState, WebhookResponse } from '../types';
 import { getAudioConstraints, getSupportedMimeType } from '../utils/helpers';
+import toast from 'react-hot-toast';
 
 interface MiniAudioRecorderProps {
   onRecordingComplete: (text: string) => void;
@@ -43,7 +44,7 @@ export const MiniAudioRecorder: React.FC<MiniAudioRecorderProps> = ({ onRecordin
         // Validate blob size to prevent instantaneous empty submissions
         if (blob.size < 1000) {
           console.warn('Recording size too small:', blob.size);
-          alert('Recording is too short or empty. Please try speaking longer.');
+          toast.error('Recording is too short or empty. Please try speaking longer.');
           setRecorderState(RecorderState.IDLE);
           return;
         }
@@ -56,7 +57,7 @@ export const MiniAudioRecorder: React.FC<MiniAudioRecorderProps> = ({ onRecordin
       setRecorderState(RecorderState.RECORDING);
     } catch (err: any) {
       console.error('Error accessing microphone:', err);
-      alert(`Could not access microphone: ${err.message || 'Please check permissions.'}`);
+      toast.error(`Could not access microphone: ${err.message || 'Please check permissions.'}`);
     }
   };
 
@@ -93,7 +94,7 @@ export const MiniAudioRecorder: React.FC<MiniAudioRecorderProps> = ({ onRecordin
 
     } catch (e: any) {
       console.error('Transcription error:', e);
-      alert(`Failed to transcribe: ${e.message || String(e)}`);
+      toast.error(`Failed to transcribe: ${e.message || String(e)}`);
       setRecorderState(RecorderState.IDLE);
     }
   };

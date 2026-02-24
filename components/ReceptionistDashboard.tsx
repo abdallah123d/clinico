@@ -10,6 +10,7 @@ import { PatientProfilePanel } from './PatientProfilePanel';
 import { PrescriptionPreview } from './PrescriptionPreview';
 import { generateTempId, formatPhoneForWA } from '../utils/helpers';
 import { generateWhatsAppMessage, DEFAULT_WHATSAPP_TEMPLATE } from '../utils/whatsapp';
+import toast from 'react-hot-toast';
 
 interface ReceptionistDashboardProps {
   user: User;
@@ -118,10 +119,10 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
         throw new Error(result.message || 'Unknown error from Supabase');
       }
 
-      alert('WhatsApp template updated successfully! Note: You may need to refresh to see it applied everywhere.');
+      toast.success('WhatsApp template updated successfully! Note: You may need to refresh to see it applied everywhere.');
     } catch (e: any) {
       console.error('Save template error:', e);
-      alert(`Failed to update template: ${e.message}`);
+      toast.error(`Failed to update template: ${e.message}`);
     } finally {
       setSavingTemplate(false);
     }
@@ -174,11 +175,11 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
           moneyPaid: editForm.moneyPaid
         }
       });
-      alert("Appointment updated successfully!");
+      toast.success("Appointment updated successfully!");
       setEditingApt(null);
       onRefreshAppointments();
     } catch (e) {
-      alert("Failed to update appointment.");
+      toast.error("Failed to update appointment.");
     } finally {
       setProcessingAction(false);
     }
@@ -187,7 +188,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newApt.name || !newApt.date || !newApt.phone) {
-      alert("Please fill in all required fields.");
+      toast.error("Please fill in all required fields.");
       return;
     }
 
@@ -198,7 +199,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
       const targetDoctorId = currentClinic?.doctorId;
 
       if (!targetDoctorId) {
-        alert("Error: Could not identify the doctor for this clinic.");
+        toast.error("Error: Could not identify the doctor for this clinic.");
         setProcessingAction(false);
         return;
       }
@@ -221,7 +222,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
         }
       });
 
-      alert("Appointment added successfully!");
+      toast.success("Appointment added successfully!");
       setShowAddModal(false);
       // Reset form
       setNewApt({
@@ -234,7 +235,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
       onRefreshAppointments();
     } catch (error) {
       console.error(error);
-      alert("Failed to add appointment.");
+      toast.error("Failed to add appointment.");
     } finally {
       setProcessingAction(false);
     }
@@ -264,7 +265,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
       });
 
       if (error) {
-        alert(`Failed to create invoice: ${error.message}`);
+        toast.error(`Failed to create invoice: ${error.message}`);
         return;
       }
 
@@ -307,7 +308,7 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
         setActiveInvoice(invoiceData as unknown as PrescriptionInvoice);
       }
     } catch (e: any) {
-      alert(`Error: ${e.message}`);
+      toast.error(`Error: ${e.message}`);
     } finally {
       setGeneratingInvoice(null);
     }

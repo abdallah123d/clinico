@@ -6,6 +6,7 @@ import { getSupabaseClient } from '../services/supabaseAuth';
 import { dbService } from '../services/api';
 import { generateWhatsAppMessage, DEFAULT_WHATSAPP_TEMPLATE } from '../utils/whatsapp';
 import { formatPhoneForWA } from '../utils/helpers';
+import toast from 'react-hot-toast';
 
 interface PrescriptionPreviewProps {
     invoice: PrescriptionInvoice;
@@ -65,14 +66,14 @@ export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({
 
             const { error } = await supabase.rpc('confirm_prescription_invoice', { p_invoice_id: invoice.id });
             if (error) {
-                alert(`Failed to confirm: ${error.message}`);
+                toast.error(`Failed to confirm: ${error.message}`);
                 return;
             }
 
             setConfirmed(true);
             if (onConfirm) onConfirm({ ...invoice, status: 'confirmed' });
         } catch (e: any) {
-            alert(`Error: ${e.message}`);
+            toast.error(`Error: ${e.message}`);
         } finally {
             setConfirming(false);
         }
@@ -80,7 +81,7 @@ export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({
 
     const handleWhatsApp = () => {
         if (!invoice.patient_phone) {
-            alert('No patient phone number available');
+            toast.error('No patient phone number available');
             return;
         }
 
@@ -103,7 +104,7 @@ export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({
 
     const handleWebhook = async () => {
         if (!webhookUrl) {
-            alert('No webhook URL configured');
+            toast.error('No webhook URL configured');
             return;
         }
 
@@ -146,9 +147,9 @@ export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({
                     .eq('id', invoice.id);
             }
 
-            alert('Invoice forwarded to webhook successfully!');
+            toast.success('Invoice forwarded to webhook successfully!');
         } catch (e: any) {
-            alert(`Webhook error: ${e.message}`);
+            toast.error(`Webhook error: ${e.message}`);
         } finally {
             setSending(false);
         }

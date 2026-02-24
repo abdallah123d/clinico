@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Mic, Square, Play, RotateCcw, Send, Loader2, CheckCircle } from 'lucide-react';
 import { RecorderState } from '../types';
 import { getAudioConstraints, getSupportedMimeType } from '../utils/helpers';
+import toast from 'react-hot-toast';
 
 interface AudioRecorderProps {
   onTranscriptionComplete: (data: { history: string; medications: string; instructions: string }) => void;
@@ -13,7 +14,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onTranscriptionCom
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [recordingDuration, setRecordingDuration] = useState(0);
-  
+
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
@@ -28,12 +29,12 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onTranscriptionCom
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
       if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
-      
+
       // Proper AudioContext cleanup
       if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
         audioContextRef.current.close();
       }
-      
+
       if (audioUrl) URL.revokeObjectURL(audioUrl);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -42,36 +43,36 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onTranscriptionCom
   const startVisualizer = (stream: MediaStream) => {
     // Cleanup previous context to avoid running out of hardware contexts on mobile
     if (audioContextRef.current) {
-        audioContextRef.current.close().catch(e => console.warn("Error closing audio context", e));
+      audioContextRef.current.close().catch(e => console.warn("Error closing audio context", e));
     }
 
     const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
     const analyser = audioContext.createAnalyser();
     const source = audioContext.createMediaStreamSource(stream);
-    
+
     source.connect(analyser);
     analyser.fftSize = 256;
-    
+
     audioContextRef.current = audioContext;
     analyserRef.current = analyser;
     sourceRef.current = source;
-    
+
     drawVisualizer();
   };
 
   const drawVisualizer = () => {
     if (!canvasRef.current || !analyserRef.current) return;
-    
+
     const canvas = canvasRef.current;
     const canvasCtx = canvas.getContext('2d');
     if (!canvasCtx) return;
 
     const bufferLength = analyserRef.current.frequencyBinCount;
     const dataArray = new Uint8Array(bufferLength);
-    
+
     const draw = () => {
       if (recorderState !== RecorderState.RECORDING && recorderState !== RecorderState.IDLE) return;
-      
+
       animationFrameRef.current = requestAnimationFrame(draw);
       analyserRef.current!.getByteFrequencyData(dataArray);
 
@@ -83,7 +84,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onTranscriptionCom
 
       for (let i = 0; i < bufferLength; i++) {
         barHeight = dataArray[i] / 2;
-        
+
         // Gradient color based on height
         canvasCtx.fillStyle = `rgb(${barHeight + 100}, 165, 233)`; // Medical blueish
         canvasCtx.fillRect(x, canvas.height - barHeight, barWidth, barHeight);
@@ -99,9 +100,9 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onTranscriptionCom
     try {
       // 1. Get High Quality Audio Stream
       const stream = await navigator.mediaDevices.getUserMedia(getAudioConstraints());
-      
+
       startVisualizer(stream);
-      
+
       // 2. Determine Best Supported MIME Type (Crucial for iOS/Mobile)
       const mimeType = getSupportedMimeType();
       const options = mimeType ? { mimeType } : undefined;
@@ -123,23 +124,23 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onTranscriptionCom
         const blob = new Blob(chunksRef.current, { type: finalType });
         setAudioBlob(blob);
         setAudioUrl(URL.createObjectURL(blob));
-        
+
         // Stop all tracks to release microphone hardware on mobile
         stream.getTracks().forEach(track => track.stop());
-        
+
         if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
       };
 
       mediaRecorder.start(100); // Slice chunks every 100ms for smoother data handling
       setRecorderState(RecorderState.RECORDING);
-      
+
       timerRef.current = window.setInterval(() => {
         setRecordingDuration(prev => prev + 1);
       }, 1000);
 
     } catch (err) {
       console.error('Error accessing microphone:', err);
-      alert('Could not access microphone. Please ensure you have granted permission and are using a supported browser (Chrome, Safari, Firefox).');
+      toast.error('Could not access microphone. Please ensure you have granted permission and are using a supported browser (Chrome, Safari, Firefox).');
     }
   };
 
@@ -164,25 +165,25 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onTranscriptionCom
 
   const handleSendToWebhook = async () => {
     if (!audioBlob) return;
-    
+
     setRecorderState(RecorderState.PROCESSING);
-    
+
     try {
       const data = await processAudio(audioBlob);
-      
+
       // Mark as completed to show success message
       setRecorderState(RecorderState.COMPLETED);
-      
+
       // Update parent component with data
       onTranscriptionComplete(data);
-      
+
       // Wait 2 seconds before resetting to allow user to see the success state
       setTimeout(() => {
         resetRecording();
       }, 2000);
     } catch (e) {
       console.error(e);
-      alert("Failed to process audio.");
+      toast.error("Failed to process audio.");
       setRecorderState(RecorderState.REVIEW);
     }
   };
@@ -236,7 +237,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onTranscriptionCom
 
           {recorderState === RecorderState.REVIEW && (
             <>
-               <button
+              <button
                 onClick={resetRecording}
                 className="p-3 text-slate-500 hover:bg-slate-100 rounded-full transition-colors"
                 title="Discard & Restart"
@@ -266,7 +267,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onTranscriptionCom
           )}
 
           {recorderState === RecorderState.COMPLETED && (
-             <button disabled className="flex items-center gap-2 px-6 py-3 bg-green-600 text-white rounded-full shadow-md animate-pulse">
+            <button disabled className="flex items-center gap-2 px-6 py-3 bg-green-600 text-white rounded-full shadow-md animate-pulse">
               <CheckCircle size={20} />
               Sent & Transcribed!
             </button>

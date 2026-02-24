@@ -7,6 +7,7 @@ import {
 } from '../services/api';
 import { Clinic } from '../types';
 import { TierData, tierService } from '../services/tierService';
+import toast from 'react-hot-toast';
 
 const WEEKDAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
@@ -107,10 +108,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
         // Refresh staff list for this clinic
         fetchStaffForClinic(clinicId);
       } else {
-        alert(`Failed: ${result.message}`);
+        toast.error(`Failed: ${result.message}`);
       }
     } catch (e: any) {
-      alert(`Error: ${e.message}`);
+      toast.error(`Error: ${e.message}`);
     } finally {
       setRemovingStaff(null);
     }
@@ -121,9 +122,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
     setLoadingName(true);
     const result = await dbService.setDoctorDisplayName(doctorName.trim(), doctorQualification.trim());
     if (result.success) {
-      alert("Doctor Profile Updated Successfully!");
+      toast.success("Doctor Profile Updated Successfully!");
     } else {
-      alert(`Failed to update profile: ${result.message}`);
+      toast.error(`Failed to update profile: ${result.message}`);
     }
     setLoadingName(false);
   };
@@ -134,7 +135,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
     try {
       const result = await dbService.createClinic(newClinicName.trim(), newClinicAddress.trim() || undefined, newClinicPhone.trim() || undefined, newClinicLocation.trim() || undefined, newClinicDays.length > 0 ? newClinicDays : undefined, newClinicType.trim() || undefined);
       if (result.success) {
-        alert(`Clinic "${newClinicName}" created successfully!`);
+        toast.success(`Clinic "${newClinicName}" created successfully!`);
         setNewClinicName('');
         setNewClinicAddress('');
         setNewClinicPhone('');
@@ -144,10 +145,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
         setShowCreateClinic(false);
         fetchClinics();
       } else {
-        alert(`Failed: ${result.message}`);
+        toast.error(`Failed: ${result.message}`);
       }
     } catch (e: any) {
-      alert(`Error: ${e.message}`);
+      toast.error(`Error: ${e.message}`);
     } finally {
       setCreatingClinic(false);
     }
@@ -159,15 +160,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
     try {
       const result = await dbService.assignReceptionist(assignClinicId, receptionistEmail.trim());
       if (result.success) {
-        alert(`Receptionist assigned successfully!`);
+        toast.success(`Receptionist assigned successfully!`);
         setReceptionistEmail('');
         // Refresh staff list for the assigned clinic
         fetchStaffForClinic(assignClinicId);
       } else {
-        alert(`Failed: ${result.message}`);
+        toast.error(`Failed: ${result.message}`);
       }
     } catch (e: any) {
-      alert(`Error: ${e.message}`);
+      toast.error(`Error: ${e.message}`);
     } finally {
       setAssigningReceptionist(false);
     }
@@ -179,14 +180,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
     try {
       const result = await dbService.assignHead(assignClinicId, headEmail.trim());
       if (result.success) {
-        alert(`Head assigned successfully!`);
+        toast.success(`Head assigned successfully!`);
         setHeadEmail('');
         fetchHeadsForClinic(assignClinicId);
       } else {
-        alert(`Failed: ${result.message}`);
+        toast.error(`Failed: ${result.message}`);
       }
     } catch (e: any) {
-      alert(`Error: ${e.message}`);
+      toast.error(`Error: ${e.message}`);
     } finally {
       setAssigningHead(false);
     }
@@ -200,10 +201,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
       if (result.success) {
         fetchHeadsForClinic(clinicId);
       } else {
-        alert(`Failed: ${result.message}`);
+        toast.error(`Failed: ${result.message}`);
       }
     } catch (e: any) {
-      alert(`Error: ${e.message}`);
+      toast.error(`Error: ${e.message}`);
     } finally {
       setRemovingHead(null);
     }
