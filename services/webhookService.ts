@@ -760,20 +760,111 @@ export const dbService = {
 
   /**
    * Fetches comprehensive analytics for the Head Dashboard.
+   * Updated to support Custom Date Range and Net Profit calculations.
    */
-  getClinicAnalytics: async (clinicId: string, period: string = '30_days'): Promise<any> => {
+  getClinicAnalytics: async (clinicId: string, startDate: string, endDate: string): Promise<any> => {
     const supabase = getSupabaseClient();
     if (!supabase) return { success: false, message: 'Supabase not initialized' };
     try {
       const { data, error } = await supabase.rpc('get_clinic_analytics', {
         p_clinic_id: clinicId,
-        p_info_period: period
+        p_start_date: startDate,
+        p_end_date: endDate
       });
 
       if (error) throw error;
       return data;
     } catch (error: any) {
       console.error("RPC Get Clinic Analytics Error:", error);
+      return { success: false, message: error.message };
+    }
+  },
+
+  // ── Accounting & Financial Features ───────────────────────────────────
+
+  /**
+   * Fetches pending payments / debtors list for a clinic.
+   */
+  getClinicDebtors: async (clinicId: string): Promise<any[]> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return [];
+    try {
+      const { data, error } = await supabase.rpc('get_clinic_debtors', {
+        p_clinic_id: clinicId
+      });
+      if (error) throw error;
+      return data || [];
+    } catch (error: any) {
+      console.error("RPC Get Clinic Debtors Error:", error);
+      return [];
+    }
+  },
+
+  /**
+   * Fetches the expense ledger for a clinic.
+   */
+  getClinicExpenses: async (clinicId: string): Promise<any[]> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return [];
+    try {
+      const { data, error } = await supabase
+        .from('clinic_expenses')
+        .select('*')
+        .eq('clinic_id', clinicId)
+        .order('expense_date', { ascending: false })
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return data || [];
+    } catch (error: any) {
+      console.error("Get Clinic Expenses Error:", error);
+      return [];
+    }
+  },
+
+  /**
+   * Adds a new expense (one-off or recurring).
+   */
+  addClinicExpense: async (clinicId: string, amount: number, description: string, expenseDate: string, isRecurring: boolean): Promise<{ success: boolean; data?: any; message?: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, message: 'Supabase not initialized' };
+    try {
+      const { data, error } = await supabase
+        .from('clinic_expenses')
+        .insert({
+          clinic_id: clinicId,
+          amount,
+          description,
+          expense_date: expenseDate,
+          is_recurring_monthly: isRecurring
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+      return { success: true, data };
+    } catch (error: any) {
+      console.error("Add Clinic Expense Error:", error);
+      return { success: false, message: error.message };
+    }
+  },
+
+  /**
+   * Deletes an expense record.
+   */
+  deleteClinicExpense: async (expenseId: string): Promise<{ success: boolean; message?: string }> => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, message: 'Supabase not initialized' };
+    try {
+      const { error } = await supabase
+        .from('clinic_expenses')
+        .delete()
+        .eq('id', expenseId);
+
+      if (error) throw error;
+      return { success: true };
+    } catch (error: any) {
+      console.error("Delete Clinic Expense Error:", error);
       return { success: false, message: error.message };
     }
   },

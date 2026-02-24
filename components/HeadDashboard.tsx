@@ -3,7 +3,8 @@ import { User, Clinic } from '../types';
 import { dbService } from '../services/api';
 import {
     Building2, DollarSign, Users, Search, Calendar, Loader2,
-    TrendingUp, Phone, Hash, ChevronDown, Activity, AlertCircle, Clock
+    TrendingUp, Phone, Hash, ChevronDown, Activity, AlertCircle, Clock,
+    CreditCard, Receipt, Plus, Trash2
 } from 'lucide-react';
 import { PatientProfilePanel } from './PatientProfilePanel';
 import {
@@ -23,7 +24,23 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
     // Advanced Analytics State
     const [analyticsData, setAnalyticsData] = useState<any>(null);
     const [loadingStats, setLoadingStats] = useState(false);
-    const [statsPeriod, setStatsPeriod] = useState<'7_days' | '30_days' | '90_days' | 'year'>('30_days');
+
+    // Accounting Ledger States
+    const [debtors, setDebtors] = useState<any[]>([]);
+    const [expenses, setExpenses] = useState<any[]>([]);
+    const [loadingLedgers, setLoadingLedgers] = useState(false);
+
+    // Modals
+    const [showExpensesModal, setShowExpensesModal] = useState(false);
+    const [showDebtorsModal, setShowDebtorsModal] = useState(false);
+
+    // Custom Date Range
+    const [startDate, setStartDate] = useState<string>(() => {
+        const d = new Date();
+        d.setDate(1); // First of the current month
+        return d.toISOString().split('T')[0];
+    });
+    const [endDate, setEndDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
 
     // Search
     const [searchType, setSearchType] = useState<'patient_id' | 'phone' | 'date'>('patient_id');
@@ -39,23 +56,34 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
         if (activeClinicId) setSelectedClinicId(activeClinicId);
     }, [activeClinicId]);
 
-    // Fetch stats when clinic or period changes
+    // Fetch stats when clinic or dates change
     useEffect(() => {
-        if (selectedClinicId) fetchStats();
-    }, [selectedClinicId, statsPeriod]);
+        if (selectedClinicId && startDate && endDate) fetchStats();
+    }, [selectedClinicId, startDate, endDate]);
 
     const fetchStats = async () => {
-        if (!selectedClinicId) return;
+        if (!selectedClinicId || !startDate || !endDate) return;
         setLoadingStats(true);
+        setLoadingLedgers(true);
         try {
-            const data = await dbService.getClinicAnalytics(selectedClinicId, statsPeriod);
+            const data = await dbService.getClinicAnalytics(selectedClinicId, startDate, endDate);
             if (data && data.success) {
                 setAnalyticsData(data);
             }
+
+            // Also fetch debtors for the panel
+            const debtorsData = await dbService.getClinicDebtors(selectedClinicId);
+            setDebtors(debtorsData || []);
+
+            // Fetch expenses
+            const expensesData = await dbService.getClinicExpenses(selectedClinicId);
+            setExpenses(expensesData || []);
+
         } catch (e) {
-            console.error("Failed to fetch stats", e);
+            console.error("Failed to fetch stats/ledgers", e);
         } finally {
             setLoadingStats(false);
+            setLoadingLedgers(false);
         }
     };
 
@@ -97,17 +125,23 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
                 </div>
 
                 <div className="flex flex-wrap gap-3">
-                    {/* Period Selector */}
-                    <select
-                        value={statsPeriod}
-                        onChange={(e) => setStatsPeriod(e.target.value as any)}
-                        className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:ring-2 focus:ring-indigo-500 outline-none"
-                    >
-                        <option value="7_days">Last 7 Days</option>
-                        <option value="30_days">Last 30 Days</option>
-                        <option value="90_days">Last 3 Months</option>
-                        <option value="year">This Year</option>
-                    </select>
+                    {/* Custom Date Range Picker */}
+                    <div className="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-lg p-1">
+                        <input
+                            type="date"
+                            value={startDate}
+                            onChange={(e) => setStartDate(e.target.value)}
+                            className="bg-transparent text-sm text-white px-2 py-1 outline-none cursor-pointer"
+                        />
+                        <span className="text-slate-500 text-sm">to</span>
+                        <input
+                            type="date"
+                            value={endDate}
+                            onChange={(e) => setEndDate(e.target.value)}
+                            max={new Date().toISOString().split('T')[0]}
+                            className="bg-transparent text-sm text-white px-2 py-1 outline-none cursor-pointer"
+                        />
+                    </div>
 
                     {/* Clinic Selector */}
                     {clinics && clinics.length > 1 && (
@@ -139,32 +173,45 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
             {selectedClinicId && (
                 <>
                     {/* 1. Metric Cards Row */}
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                    <div className="grid grid-cols-2 lg:grid-cols-6 gap-4 mb-6">
                         <StatCard
                             icon={<DollarSign size={20} />}
                             label="Total Revenue"
                             value={analyticsData?.metrics?.total_revenue?.toLocaleString() || '0'}
+                            color="blue"
+                            loading={loadingStats}
+                        />
+                        <StatCard
+                            icon={<DollarSign size={20} />}
+                            label="Total Expenses"
+                            value={analyticsData?.metrics?.total_expenses?.toLocaleString() || '0'}
+                            color="rose"
+                            loading={loadingStats}
+                        />
+                        <StatCard
+                            icon={<DollarSign size={20} />}
+                            label="Net Profit"
+                            value={analyticsData?.metrics?.net_profit?.toLocaleString() || '0'}
                             color="emerald"
                             loading={loadingStats}
                         />
                         <StatCard
                             icon={<TrendingUp size={20} />}
-                            label="Avg. Daily Revenue"
+                            label="Avg. Daily Rev"
                             value={analyticsData?.metrics?.avg_daily_revenue?.toLocaleString() || '0'}
                             color="blue"
                             loading={loadingStats}
                         />
                         <StatCard
                             icon={<AlertCircle size={20} />}
-                            label="Cancellation Rate"
+                            label="Cancellation %"
                             value={`${analyticsData?.metrics?.cancellation_rate || 0}%`}
-                            color="rose"
+                            color="amber"
                             loading={loadingStats}
-                            subtext="of total appointments"
                         />
                         <StatCard
                             icon={<Users size={20} />}
-                            label="Total Appointments"
+                            label="Appointments"
                             value={analyticsData?.metrics?.total_appointments?.toLocaleString() || '0'}
                             color="purple"
                             loading={loadingStats}
@@ -397,7 +444,57 @@ export const HeadDashboard: React.FC<HeadDashboardProps> = ({ user, clinics, act
                             )}
                         </div>
                     </div>
+
+                    {/* Quick Access Accounting Actions */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        <button
+                            onClick={() => setShowDebtorsModal(true)}
+                            className="bg-slate-800 hover:bg-slate-700 transition-colors p-4 rounded-xl border border-rose-900/50 flex flex-col items-center justify-center gap-3 shadow-sm group"
+                        >
+                            <div className="bg-rose-500/10 p-4 rounded-full group-hover:bg-rose-500/20 transition-colors">
+                                <CreditCard size={32} className="text-rose-400" />
+                            </div>
+                            <div className="text-center">
+                                <h3 className="font-semibold text-white">Pending Payments</h3>
+                                <p className="text-sm text-rose-400 mt-1">{debtors.length} patient(s) need payment follow-up</p>
+                            </div>
+                        </button>
+
+                        <button
+                            onClick={() => setShowExpensesModal(true)}
+                            className="bg-slate-800 hover:bg-slate-700 transition-colors p-4 rounded-xl border border-sky-900/50 flex flex-col items-center justify-center gap-3 shadow-sm group"
+                        >
+                            <div className="bg-sky-500/10 p-4 rounded-full group-hover:bg-sky-500/20 transition-colors">
+                                <Receipt size={32} className="text-sky-400" />
+                            </div>
+                            <div className="text-center">
+                                <h3 className="font-semibold text-white">Manage Expenses</h3>
+                                <p className="text-sm text-slate-400 mt-1">Track one-off and monthly operations costs</p>
+                            </div>
+                        </button>
+                    </div>
                 </>
+            )}
+
+            {/* Modals */}
+            {showDebtorsModal && (
+                <DebtorsModal
+                    isOpen={showDebtorsModal}
+                    onClose={() => setShowDebtorsModal(false)}
+                    debtors={debtors}
+                    loading={loadingLedgers}
+                />
+            )}
+
+            {showExpensesModal && (
+                <ExpenseModal
+                    isOpen={showExpensesModal}
+                    onClose={() => setShowExpensesModal(false)}
+                    clinicId={selectedClinicId}
+                    expenses={expenses}
+                    fetchExpenses={fetchStats} /* Re-fetch all to update net profit */
+                    loading={loadingLedgers}
+                />
             )}
         </div>
     );
@@ -438,6 +535,232 @@ const StatCard: React.FC<StatCardProps> = ({ icon, label, value, color, loading,
                     {subtext && <p className="text-[10px] text-slate-400 mt-1">{subtext}</p>}
                 </>
             )}
+        </div>
+    );
+};
+
+// ── Modals ─────────────────────────────────────────────────────────────
+
+interface DebtorsModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    debtors: any[];
+    loading: boolean;
+}
+
+const DebtorsModal: React.FC<DebtorsModalProps> = ({ isOpen, onClose, debtors, loading }) => {
+    if (!isOpen) return null;
+
+    return (
+        <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div className="bg-slate-800 rounded-xl shadow-xl w-full max-w-3xl flex flex-col max-h-[90vh] border border-slate-700">
+                <div className="p-4 border-b border-slate-700 flex justify-between items-center bg-slate-800 rounded-t-xl">
+                    <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                        <CreditCard size={20} className="text-rose-400" />
+                        Pending Payments (Debtors)
+                    </h2>
+                    <button onClick={onClose} className="text-slate-400 hover:text-white p-1 rounded-lg transition-colors">
+                        ✕
+                    </button>
+                </div>
+
+                <div className="p-4 overflow-y-auto flex-1">
+                    {loading ? (
+                        <div className="flex justify-center p-8"><Loader2 className="animate-spin text-slate-400" /></div>
+                    ) : debtors.length === 0 ? (
+                        <div className="text-center p-8 text-slate-400">
+                            <p>No pending payments found.</p>
+                        </div>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm text-left">
+                                <thead className="text-xs text-slate-400 uppercase bg-slate-700 rounded-lg">
+                                    <tr>
+                                        <th className="px-4 py-3">Patient</th>
+                                        <th className="px-4 py-3">Phone</th>
+                                        <th className="px-4 py-3">Date</th>
+                                        <th className="px-4 py-3">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {debtors.map((d, i) => (
+                                        <tr key={i} className="border-b border-slate-700 hover:bg-slate-700/30">
+                                            <td className="px-4 py-3 font-medium text-white">{d.patient_name}</td>
+                                            <td className="px-4 py-3 text-slate-300">{d.patient_phone?.replace('@c.us', '') || '-'}</td>
+                                            <td className="px-4 py-3 text-slate-300">{new Date(d.date).toLocaleDateString()}</td>
+                                            <td className="px-4 py-3">
+                                                {d.patient_phone && (
+                                                    <a
+                                                        href={`https://wa.me/${d.patient_phone.replace('@c.us', '')}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1 text-xs"
+                                                    >
+                                                        <Phone size={12} /> WhatsApp
+                                                    </a>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+
+interface ExpenseModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    clinicId: string;
+    expenses: any[];
+    fetchExpenses: () => void;
+    loading: boolean;
+}
+
+const ExpenseModal: React.FC<ExpenseModalProps> = ({ isOpen, onClose, clinicId, expenses, fetchExpenses, loading }) => {
+    const [amount, setAmount] = useState('');
+    const [description, setDescription] = useState('');
+    const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+    const [isRecurring, setIsRecurring] = useState(false);
+    const [adding, setAdding] = useState(false);
+
+    if (!isOpen) return null;
+
+    const handleAdd = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!amount || !description) return;
+        setAdding(true);
+        try {
+            const res = await dbService.addClinicExpense(clinicId, parseFloat(amount), description, date, isRecurring);
+            if (res.success) {
+                setAmount('');
+                setDescription('');
+                setIsRecurring(false);
+                fetchExpenses();
+            } else {
+                alert("Failed to add: " + res.message);
+            }
+        } finally {
+            setAdding(false);
+        }
+    };
+
+    const handleDelete = async (id: string) => {
+        if (!window.confirm("Delete this expense?")) return;
+        try {
+            const res = await dbService.deleteClinicExpense(id);
+            if (res.success) fetchExpenses();
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    return (
+        <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div className="bg-slate-800 rounded-xl shadow-xl w-full max-w-4xl flex flex-col max-h-[90vh] border border-slate-700">
+                <div className="p-4 border-b border-slate-700 flex justify-between items-center bg-slate-800 rounded-t-xl shrink-0">
+                    <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                        <Receipt size={20} className="text-sky-400" />
+                        Manage Expenses
+                    </h2>
+                    <button onClick={onClose} className="text-slate-400 hover:text-white p-1 rounded-lg transition-colors">
+                        ✕
+                    </button>
+                </div>
+
+                <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
+                    {/* Add New Form */}
+                    <div className="w-full md:w-1/3 border-r border-slate-700 p-4 bg-slate-850 overflow-y-auto">
+                        <h3 className="text-sm font-semibold mb-3 text-slate-300">Add New Expense</h3>
+                        <form onSubmit={handleAdd} className="space-y-4">
+                            <div>
+                                <label className="block text-xs text-slate-400 mb-1">Description</label>
+                                <input
+                                    type="text" required value={description} onChange={e => setDescription(e.target.value)}
+                                    placeholder="e.g. Electricity Bill"
+                                    className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded text-sm text-white"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs text-slate-400 mb-1">Amount</label>
+                                <div className="relative">
+                                    <span className="absolute left-3 top-2 text-slate-400 text-sm">$</span>
+                                    <input
+                                        type="number" required min="0" step="0.01" value={amount} onChange={e => setAmount(e.target.value)}
+                                        className="w-full pl-7 pr-3 py-2 bg-slate-700 border border-slate-600 rounded text-sm text-white"
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="block text-xs text-slate-400 mb-1">Date</label>
+                                <input
+                                    type="date" required value={date} onChange={e => setDate(e.target.value)}
+                                    className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded text-sm text-white"
+                                />
+                            </div>
+                            <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                    type="checkbox" checked={isRecurring} onChange={e => setIsRecurring(e.target.checked)}
+                                    className="rounded border-slate-600 bg-slate-700 text-indigo-500 focus:ring-indigo-500"
+                                />
+                                <span className="text-sm text-slate-300">Constant / Recurring Monthly</span>
+                            </label>
+
+                            <button
+                                type="submit" disabled={adding}
+                                className="w-full bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg py-2 mt-4 text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50"
+                            >
+                                {adding ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
+                                Add Expense
+                            </button>
+                            <p className="text-[10px] text-slate-500 mt-2">
+                                * Constant expenses are automatically prorated when calculating net profit for a filtered date range.
+                            </p>
+                        </form>
+                    </div>
+
+                    {/* List */}
+                    <div className="w-full md:w-2/3 p-4 overflow-y-auto">
+                        <h3 className="text-sm font-semibold mb-3 text-slate-300">Expense Ledger</h3>
+                        {loading ? (
+                            <div className="flex justify-center p-8"><Loader2 className="animate-spin text-slate-400" /></div>
+                        ) : expenses.length === 0 ? (
+                            <div className="text-center p-8 text-slate-400 border border-slate-700 rounded-lg border-dashed">
+                                <p>No expenses recorded yet.</p>
+                            </div>
+                        ) : (
+                            <div className="space-y-2">
+                                {expenses.map((exp) => (
+                                    <div key={exp.id} className="bg-slate-700/30 border border-slate-700 rounded-lg p-3 flex justify-between items-center group">
+                                        <div>
+                                            <p className="text-sm font-medium text-white flex items-center gap-2">
+                                                {exp.description}
+                                                {exp.is_recurring_monthly && <span className="text-[10px] bg-indigo-900/50 text-indigo-300 px-1.5 py-0.5 rounded">Recurring</span>}
+                                            </p>
+                                            <p className="text-xs text-slate-400">{new Date(exp.expense_date).toLocaleDateString()}</p>
+                                        </div>
+                                        <div className="flex items-center gap-4">
+                                            <span className="font-mono text-rose-400 font-medium">-{exp.amount}</span>
+                                            <button
+                                                onClick={() => handleDelete(exp.id)}
+                                                className="text-slate-500 hover:text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity p-1"
+                                                title="Delete Expense"
+                                            >
+                                                <Trash2 size={14} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
         </div>
     );
 };
