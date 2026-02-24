@@ -17,6 +17,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { LoginScreen } from './components/LoginScreen';
 import { DoctorClinicPanel } from './components/DoctorClinicPanel';
 import { PatientProfilePanel } from './components/PatientProfilePanel';
+import { SystemBanner } from './components/SystemBanner';
 import toast, { Toaster } from 'react-hot-toast';
 
 const App: React.FC = () => {
@@ -501,6 +502,7 @@ const App: React.FC = () => {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col relative">
         <Toaster position="bottom-right" reverseOrder={false} />
+        <SystemBanner />
         <Header
           user={user}
           currentDate={currentDate}
@@ -532,6 +534,7 @@ const App: React.FC = () => {
     return (
       <div className="min-h-screen bg-slate-900 flex flex-col relative">
         <Toaster position="bottom-right" reverseOrder={false} />
+        <SystemBanner />
         <Header
           user={user}
           currentDate={currentDate}
@@ -582,6 +585,8 @@ const App: React.FC = () => {
           </button>
         </>
       )}
+
+      <SystemBanner />
 
       <Header
         user={user}

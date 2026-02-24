@@ -118,6 +118,29 @@ Deno.serve(async (req) => {
                 ({ data: result, error } = await supabaseAdmin.rpc('get_dashboard_stats'))
                 break
 
+            // --- Announcements ---
+            case 'list_announcements':
+                ({ data: result, error } = await supabaseAdmin.from('system_announcements').select('*').order('created_at', { ascending: false }))
+                break
+            case 'create_announcement':
+                ({ data: result, error } = await supabaseAdmin.from('system_announcements').insert({
+                    message: params.message,
+                    type: params.type || 'info',
+                    is_active: params.is_active || false
+                }).select())
+                break
+            case 'update_announcement':
+                ({ data: result, error } = await supabaseAdmin.from('system_announcements').update({
+                    message: params.message,
+                    type: params.type,
+                    is_active: params.is_active,
+                    updated_at: new Date().toISOString()
+                }).eq('id', params.id).select().single())
+                break
+            case 'delete_announcement':
+                ({ data: result, error } = await supabaseAdmin.from('system_announcements').delete().eq('id', params.id))
+                break
+
             // --- User Management ---
             case 'list_users':
                 // FIXED: Use RPC to get users + correct roles from user_roles table
