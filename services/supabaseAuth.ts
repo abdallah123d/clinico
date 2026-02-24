@@ -1,100 +1,38 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { User } from '../types';
-
-// Storage keys for persisting config
-const STORAGE_KEY_URL = 'mediScribe_supabase_url';
-const STORAGE_KEY_KEY = 'mediScribe_supabase_key';
-const STORAGE_KEY_APPOINTMENTS_URL = 'mediScribe_appointments_url';
-const STORAGE_KEY_HISTORY_URL = 'mediScribe_history_url';
-const STORAGE_KEY_SAVE_URL = 'mediScribe_save_url';
-const STORAGE_KEY_RECEPTION_URL = 'mediScribe_reception_url';
-const STORAGE_KEY_RESERVATION_URL = 'mediScribe_reservation_url';
-const STORAGE_KEY_PHOTOS_URL = 'mediScribe_photos_url';
-const STORAGE_KEY_TRANSCRIPTION_URL = 'mediScribe_transcription_url';
 
 // Default credentials (Hardcoded for this project)
-const DEFAULT_URL = 'https://pjniksxdemjbvqhjqvrr.supabase.co';
-const DEFAULT_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBqbmlrc3hkZW1qYnZxaGpxdnJyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgzMTQ2MjksImV4cCI6MjA4Mzg5MDYyOX0.RVrdVCanabkFvPiD5AapPvDtg-U_VJOWDo2fmjdYgvA';
+const SUPABASE_URL = 'https://pjniksxdemjbvqhjqvrr.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBqbmlrc3hkZW1qYnZxaGpxdnJyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgzMTQ2MjksImV4cCI6MjA4Mzg5MDYyOX0.RVrdVCanabkFvPiD5AapPvDtg-U_VJOWDo2fmjdYgvA';
 
-// Load from storage or use defaults
-let supabaseUrl = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_URL;
-let supabaseKey = localStorage.getItem(STORAGE_KEY_KEY) || DEFAULT_KEY;
-let appointmentsUrl = localStorage.getItem(STORAGE_KEY_APPOINTMENTS_URL) || '';
-let historyUrl = localStorage.getItem(STORAGE_KEY_HISTORY_URL) || '';
-let saveUrl = localStorage.getItem(STORAGE_KEY_SAVE_URL) || '';
-let receptionUrl = localStorage.getItem(STORAGE_KEY_RECEPTION_URL) || '';
-let reservationUrl = localStorage.getItem(STORAGE_KEY_RESERVATION_URL) || '';
-let photosUrl = localStorage.getItem(STORAGE_KEY_PHOTOS_URL) || '';
-let transcriptionUrl = localStorage.getItem(STORAGE_KEY_TRANSCRIPTION_URL) || 'https://medscripeai.rooyai.com/webhook/15fdd4ab-de32-4bfc-aed5-cda283520388';
+// Webhooks (Hardcoded)
+const transcriptionUrl = 'https://medscripeai.rooyai.com/webhook/15fdd4ab-de32-4bfc-aed5-cda283520388';
 
 // Initialize Client
 let supabase: SupabaseClient | null = null;
 
 try {
-  supabase = createClient(supabaseUrl, supabaseKey);
+  supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 } catch (e) {
   console.warn("Initial Supabase client creation failed (likely invalid URL).");
 }
 
 /**
- * Updates the Supabase configuration at runtime.
- * Called from the Settings UI.
+ * Legacy update function. 
+ * Kept for backwards compatibility if called elsewhere, but we now enforce hardcoded config.
  */
-export const updateSupabaseConfig = (
-  url: string,
-  key: string,
-  urls?: {
-    appointments?: string;
-    history?: string;
-    save?: string;
-    reception?: string;
-    reservation?: string;
-    photos?: string;
-    transcription?: string;
-  }
-) => {
-  supabaseUrl = url || DEFAULT_URL;
-  supabaseKey = key || DEFAULT_KEY;
-
-  if (urls) {
-    appointmentsUrl = urls.appointments || '';
-    historyUrl = urls.history || '';
-    saveUrl = urls.save || '';
-    receptionUrl = urls.reception || '';
-    reservationUrl = urls.reservation || '';
-    photosUrl = urls.photos || '';
-    transcriptionUrl = urls.transcription || '';
-
-    localStorage.setItem(STORAGE_KEY_APPOINTMENTS_URL, appointmentsUrl);
-    localStorage.setItem(STORAGE_KEY_HISTORY_URL, historyUrl);
-    localStorage.setItem(STORAGE_KEY_SAVE_URL, saveUrl);
-    localStorage.setItem(STORAGE_KEY_RECEPTION_URL, receptionUrl);
-    localStorage.setItem(STORAGE_KEY_RESERVATION_URL, reservationUrl);
-    localStorage.setItem(STORAGE_KEY_PHOTOS_URL, photosUrl);
-    localStorage.setItem(STORAGE_KEY_TRANSCRIPTION_URL, transcriptionUrl);
-  }
-
-  localStorage.setItem(STORAGE_KEY_URL, supabaseUrl);
-  localStorage.setItem(STORAGE_KEY_KEY, supabaseKey);
-
-  try {
-    supabase = createClient(supabaseUrl, supabaseKey);
-    console.log("Supabase client re-initialized with new settings.");
-  } catch (e) {
-    console.error("Failed to re-initialize Supabase client:", e);
-    supabase = null;
-  }
+export const updateSupabaseConfig = () => {
+  console.warn("updateSupabaseConfig called, but configuration is now hardcoded. Ignored.");
 };
 
 export const getSupabaseConfig = () => ({
-  url: supabaseUrl,
-  key: supabaseKey,
-  appointmentsUrl,
-  historyUrl,
-  saveUrl,
-  receptionUrl,
-  reservationUrl,
-  photosUrl,
+  url: SUPABASE_URL,
+  key: SUPABASE_ANON_KEY,
+  appointmentsUrl: '',
+  historyUrl: '',
+  saveUrl: '',
+  receptionUrl: '',
+  reservationUrl: '',
+  photosUrl: '',
   transcriptionUrl
 });
 

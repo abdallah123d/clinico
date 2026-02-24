@@ -1,9 +1,9 @@
 
 import React, { useState, useEffect } from 'react';
-import { Settings, X, Shield, Link as LinkIcon, Loader2, Cloud, AlertTriangle, User as UserIcon, Building2, Plus, UserPlus, MapPin, CalendarDays, Check, Trash2, Zap, Crown, ToggleLeft, ToggleRight } from 'lucide-react';
+import { Settings, X, Shield, Loader2, User as UserIcon, Building2, Plus, UserPlus, MapPin, CalendarDays, Check, Trash2, Zap, Crown, ToggleLeft, ToggleRight } from 'lucide-react';
 import {
   getSupabaseConfig, updateSupabaseConfig,
-  transcriptionService, dbService
+  dbService
 } from '../services/api';
 import { Clinic } from '../types';
 import { TierData, tierService } from '../services/tierService';
@@ -17,18 +17,6 @@ interface SettingsModalProps {
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData, onTierRefresh }) => {
-  const [testingConnection, setTestingConnection] = useState(false);
-  const [supabaseUrl, setSupabaseUrl] = useState('');
-  const [supabaseKey, setSupabaseKey] = useState('');
-  const [appointmentsUrl, setAppointmentsUrl] = useState('');
-  const [historyUrl, setHistoryUrl] = useState('');
-  const [saveUrl, setSaveUrl] = useState('');
-  const [receptionUrl, setReceptionUrl] = useState('');
-  const [reservationUrl, setReservationUrl] = useState('');
-  const [photosUrl, setPhotosUrl] = useState('');
-  const [transcriptionUrl, setTranscriptionUrl] = useState('');
-  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
-
   // Doctor Profile State
   const [doctorName, setDoctorName] = useState('');
   const [doctorQualification, setDoctorQualification] = useState('');
@@ -65,17 +53,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
 
   // Initialize settings on mount
   useEffect(() => {
-    const sbConfig = getSupabaseConfig();
-    setSupabaseUrl(sbConfig.url);
-    setSupabaseKey(sbConfig.key);
-    setAppointmentsUrl(sbConfig.appointmentsUrl || '');
-    setHistoryUrl(sbConfig.historyUrl || '');
-    setSaveUrl(sbConfig.saveUrl || '');
-    setReceptionUrl(sbConfig.receptionUrl || '');
-    setReservationUrl(sbConfig.reservationUrl || '');
-    setPhotosUrl(sbConfig.photosUrl || '');
-    setTranscriptionUrl(sbConfig.transcriptionUrl || '');
-
     // Fetch Doctor Profile
     const fetchDocProfile = async () => {
       setLoadingName(true);
@@ -250,34 +227,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
     );
   };
 
-  const handleSaveSettings = () => {
-    // Save Supabase Config
-    updateSupabaseConfig(supabaseUrl, supabaseKey, {
-      appointments: appointmentsUrl,
-      history: historyUrl,
-      save: saveUrl,
-      reception: receptionUrl,
-      reservation: reservationUrl,
-      photos: photosUrl,
-      transcription: transcriptionUrl
-    });
-
-    alert("Configuration updated successfully.");
-    onClose();
-  };
-
-  const handleTestEdgeFunction = async () => {
-    setTestingConnection(true);
-    setTestResult(null);
-    try {
-      const result = await transcriptionService.testConnection();
-      setTestResult(result);
-    } catch (e) {
-      setTestResult({ success: false, message: "Unexpected error during test" });
-    } finally {
-      setTestingConnection(false);
-    }
-  };
+  // Configuration removed - Settings auto-save inline now.
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
@@ -703,177 +653,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, tierData,
             )}
           </div>
 
-          {/* Supabase Authentication Config */}
-          <div className="bg-blue-50 p-4 rounded-lg border border-blue-100 mb-6">
-            <h4 className="text-sm font-bold text-blue-800 mb-3 flex items-center gap-2">
-              <Shield size={16} /> Authentication & Gateway (Supabase)
-            </h4>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-blue-700 mb-1">Project URL</label>
-                <input
-                  className="w-full p-2 border border-blue-200 rounded text-sm bg-white"
-                  placeholder="https://your-project.supabase.co"
-                  value={supabaseUrl}
-                  onChange={(e) => setSupabaseUrl(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-blue-700 mb-1">Anon Key</label>
-                <input
-                  type="password"
-                  className="w-full p-2 border border-blue-200 rounded text-sm bg-white"
-                  placeholder="eyJh..."
-                  value={supabaseKey}
-                  onChange={(e) => setSupabaseKey(e.target.value)}
-                />
-              </div>
-
-              <div className="bg-blue-100/50 p-3 rounded border border-blue-100 text-xs text-blue-800 leading-relaxed">
-                <strong>Authentication Note:</strong> When using the Proxy (Supabase Edge Function), these credentials are used to secure the connection. Direct Webhook URLs (configured below) bypass the proxy and do not use these credentials.
-              </div>
-            </div>
+          <div className="p-6 border-t border-slate-100 bg-slate-50 flex justify-end items-center gap-3">
+            <button
+              onClick={onClose}
+              className="px-6 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors font-medium text-sm"
+            >
+              Close
+            </button>
           </div>
-
-          {/* Webhook Configuration */}
-          <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 mb-6">
-            <h4 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
-              <LinkIcon size={16} /> Direct Webhook Configuration
-            </h4>
-            <p className="text-xs text-slate-500 mb-4">
-              Enter the full URL for each n8n/Make webhook. If left empty, the application will attempt to use the Supabase Proxy.
-            </p>
-
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Transcription Webhook URL (Mini Recorders)</label>
-                <input
-                  type="text"
-                  placeholder="https://your-n8n.com/webhook/..."
-                  value={transcriptionUrl}
-                  onChange={(e) => setTranscriptionUrl(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Appointments URL (GET/POST)</label>
-                <input
-                  className="w-full p-2 border border-slate-200 rounded text-sm bg-white"
-                  placeholder="https://primary.n8n.com/webhook/..."
-                  value={appointmentsUrl}
-                  onChange={(e) => setAppointmentsUrl(e.target.value)}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Patient History URL</label>
-                <input
-                  className="w-full p-2 border border-slate-200 rounded text-sm bg-white"
-                  placeholder="https://..."
-                  value={historyUrl}
-                  onChange={(e) => setHistoryUrl(e.target.value)}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Save Consultation URL</label>
-                <input
-                  className="w-full p-2 border border-slate-200 rounded text-sm bg-white"
-                  placeholder="https://..."
-                  value={saveUrl}
-                  onChange={(e) => setSaveUrl(e.target.value)}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Receptionist Action URL</label>
-                <input
-                  className="w-full p-2 border border-slate-200 rounded text-sm bg-white"
-                  placeholder="https://..."
-                  value={receptionUrl}
-                  onChange={(e) => setReceptionUrl(e.target.value)}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Patient Reservation Webhook URL</label>
-                <input
-                  className="w-full p-2 border border-slate-200 rounded text-sm bg-white"
-                  placeholder="https://... (receives patient form data)"
-                  value={reservationUrl}
-                  onChange={(e) => setReservationUrl(e.target.value)}
-                />
-                <p className="text-[10px] text-slate-500 mt-1">Endpoint that receives patient reservation form submissions (name, phone, doctor, clinic type)</p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Photo Service URL</label>
-                <input
-                  className="w-full p-2 border border-slate-200 rounded text-sm bg-white"
-                  placeholder="https://..."
-                  value={photosUrl}
-                  onChange={(e) => setPhotosUrl(e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="border-t border-slate-100 pt-6">
-            <h4 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
-              <Cloud size={16} /> Connection Status
-            </h4>
-            <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
-              <div className="flex items-center justify-between mb-2">
-                <div>
-                  <p className="text-sm font-medium text-slate-700">Test Edge Function Proxy</p>
-                  <p className="text-xs text-slate-500">Verifies your app can reach the secure proxy.</p>
-                </div>
-                <button
-                  onClick={handleTestEdgeFunction}
-                  disabled={testingConnection}
-                  className="px-4 py-2 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 text-slate-700 shadow-sm flex items-center gap-2 text-sm font-medium"
-                >
-                  {testingConnection ? <Loader2 size={16} className="animate-spin" /> : <LinkIcon size={16} />}
-                  Test Connection
-                </button>
-              </div>
-
-              {testResult && (
-                <div className={`mt-3 p-3 rounded text-sm flex items-start gap-2 ${testResult.success ? 'bg-green-50 text-green-700 border border-green-100' : 'bg-red-50 text-red-700 border border-red-100'}`}>
-                  {testResult.success ? (
-                    <span>{testResult.message}</span>
-                  ) : (
-                    <div>
-                      <div className="font-bold flex items-center gap-1"><AlertTriangle size={14} /> Connection Failed</div>
-                      <p>{testResult.message}</p>
-                      {testResult.message.includes("401") && (
-                        <div className="mt-2 text-xs bg-white p-2 rounded border border-red-200">
-                          <strong>Fix:</strong> Go to Supabase Dashboard &rarr; Edge Functions &rarr; smart-api &rarr; Settings &rarr; <strong>Disable "Enforce JWT Verification"</strong>.
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-        </div>
-
-        <div className="p-6 border-t border-slate-100 bg-slate-50 flex justify-end items-center gap-3">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-slate-600 hover:bg-slate-200 rounded-lg transition-colors font-medium text-sm"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSaveSettings}
-            className="px-6 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors font-medium text-sm"
-          >
-            Save Configuration
-          </button>
         </div>
       </div>
     </div>
