@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Appointment, User as AppUser } from '../types';
 import { Calendar, CheckCircle, Clock, XCircle, User, Phone, ChevronRight, Loader2, Search, X, RefreshCw, MessageCircle } from 'lucide-react';
 import { generateWhatsAppMessage, DEFAULT_WHATSAPP_TEMPLATE } from '../utils/whatsapp';
-import { dbService } from '../services/webhookService';
+import { dbService } from '../services/api';
 import { getSupabaseClient } from '../services/supabaseAuth';
 import { formatPhoneForWA } from '../utils/helpers';
 
@@ -169,10 +169,11 @@ export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = React.memo(
                       const cleanPhone = formatPhoneForWA(apt.phoneNumber);
                       let doctorName = user?.name || 'Doctor';
                       try {
-                        const supabase = getSupabaseClient();
-                        if (supabase && user?.id) {
-                          const { data: profile } = await supabase.from('doctor_display_names').select('display_name').eq('doctor_id', user.id).single();
-                          if (profile && profile.display_name) doctorName = profile.display_name;
+                        if (user?.id) {
+                          const profile = await dbService.getDoctorProfileInfo(user.id);
+                          if (profile && profile.found && profile.name) {
+                            doctorName = profile.name;
+                          }
                         }
                       } catch (e) {
                         console.warn('Could not fetch doctor display name', e);

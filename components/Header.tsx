@@ -76,25 +76,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Clinic Selector */}
           <div className="hidden md:block">
-            {/* ... logic for clinic selector ... */}
-            {clinics && clinics.length > 0 ? (
-              <div className="flex items-center gap-2">
-                <Building2 size={16} className="text-slate-400" />
-                <div className="relative">
-                  <select
-                    value={activeClinicId || 'all'}
-                    onChange={(e) => onClinicChange?.(e.target.value === 'all' ? undefined : e.target.value)}
-                    className="appearance-none bg-slate-50 border border-slate-200 rounded-lg pl-3 pr-8 py-1.5 text-sm font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-medical-500 outline-none w-full md:w-auto"
-                  >
-                    <option value="all">All Clinics</option>
-                    {clinics?.map(c => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
-                  <ChevronDown size={14} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                </div>
-              </div>
-            ) : null}
+            {clinicSelector}
           </div>
         </div>
 

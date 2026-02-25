@@ -8,7 +8,7 @@ export interface Clinic {
   activeDays?: string[];
   location?: string;
   clinicType?: string;
-  whatsapp_template?: string;
+  whatsappTemplate?: string;
 }
 
 export interface User {

@@ -24,6 +24,7 @@ export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({
     const [confirmed, setConfirmed] = useState(invoice.status === 'confirmed' || invoice.status === 'sent');
 
     const [doctorQualification, setDoctorQualification] = useState('');
+    const [doctorDisplayName, setDoctorDisplayName] = useState('');
     const [clinicDetails, setClinicDetails] = useState<{
         address?: string; phone?: string; active_days?: string[];
     }>({});
@@ -34,13 +35,15 @@ export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({
             // Fetch Doctor Qualification
             if (invoice.doctor_id) {
                 const docData = await dbService.getDoctorProfileInfo(invoice.doctor_id);
-                if (docData.found && docData.qualification) {
-                    setDoctorQualification(docData.qualification);
+                if (docData.found) {
+                    if (docData.qualification) setDoctorQualification(docData.qualification);
+                    if (docData.name) setDoctorDisplayName(docData.name);
                 }
             } else {
                 const docData = await dbService.getDoctorDisplayName();
-                if (docData.found && docData.qualification) {
-                    setDoctorQualification(docData.qualification);
+                if (docData.found) {
+                    if (docData.qualification) setDoctorQualification(docData.qualification);
+                    if (docData.name) setDoctorDisplayName(docData.name);
                 }
             }
 
@@ -61,12 +64,11 @@ export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({
         if (confirmed) return;
         setConfirming(true);
         try {
-            const supabase = getSupabaseClient();
-            if (!supabase || !invoice.id) return;
+            if (!invoice.id) return;
 
-            const { error } = await supabase.rpc('confirm_prescription_invoice', { p_invoice_id: invoice.id });
-            if (error) {
-                toast.error(`Failed to confirm: ${error.message}`);
+            const res = await dbService.confirmPrescriptionInvoice(invoice.id);
+            if (!res.success) {
+                toast.error(`Failed to confirm: ${res.message}`);
                 return;
             }
 
@@ -89,7 +91,7 @@ export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({
         const template = whatsappTemplate || DEFAULT_WHATSAPP_TEMPLATE;
 
         const message = generateWhatsAppMessage(template, {
-            doctorName: invoice.doctor_name,
+            doctorName: doctorDisplayName || invoice.doctor_name,
             clinicName: invoice.clinic_name,
             date: new Date(invoice.invoice_date).toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' }),
             patientName: invoice.patient_name,
@@ -136,15 +138,8 @@ export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({
                 throw new Error(`Webhook returned ${response.status}`);
             }
 
-            const supabase = getSupabaseClient();
-            if (supabase && invoice.id) {
-                await supabase
-                    .from('prescription_invoices')
-                    .update({
-                        sent_via: [...(invoice.sent_via || []), 'webhook'],
-                        status: 'sent',
-                    })
-                    .eq('id', invoice.id);
+            if (invoice.id) {
+                await dbService.updateInvoiceSentStatus(invoice.id, invoice.sent_via || [], 'webhook');
             }
 
             toast.success('Invoice forwarded to webhook successfully!');
@@ -446,7 +441,7 @@ export const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({
                     {/* Print Header */}
                     <div className="rx-header">
                         <div>
-                            <h1>Dr. {invoice.doctor_name || 'Doctor Name'}</h1>
+                            <h1>Dr. {doctorDisplayName || invoice.doctor_name || 'Doctor Name'}</h1>
                             <p>{doctorQualification}</p>
                         </div>
                         <div className="rx-logo-circle">

@@ -1,15 +1,29 @@
 import { User } from '../types';
 import { supabaseAuthService, updateSupabaseConfig as updateSupabase, getSupabaseConfig as getSupabase } from './supabaseAuth';
 
-// Re-export Webhook Services (Transcription, DB Retrieval/Save, Config)
-export * from './webhookService';
+import { patientService } from './patientService';
+import { appointmentService } from './appointmentService';
+import { clinicService } from './clinicService';
+import { doctorService } from './doctorService';
+import { prescriptionService } from './prescriptionService';
+
+import { transcriptionService, photoService } from './mediaService';
 
 // Export Supabase Helpers (for Settings UI)
 export const updateSupabaseConfig = updateSupabase;
 export const getSupabaseConfig = getSupabase;
 
 // --- Authentication Service Configuration ---
-
-// OPTION B: Supabase Authentication (Active)
-// ----------------------------------------------------------------------------
 export const authService = supabaseAuthService;
+
+// --- Domain Services ---
+export { transcriptionService, photoService };
+
+// Composite dbService for backward compatibility with React components
+export const dbService = {
+    ...patientService,
+    ...appointmentService,
+    ...clinicService,
+    ...doctorService,
+    ...prescriptionService
+};

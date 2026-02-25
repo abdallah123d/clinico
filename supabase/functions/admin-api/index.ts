@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
         switch (action) {
             // --- Subscription & Stats ---
             case 'list_tiers':
-                ({ data: result, error } = await supabaseAdmin.from('subscription_tiers').select('*').order('max_clinics', { ascending: true }))
+                ({ data: result, error } = await supabaseAdmin.from('subscription_tiers').select('*'))
                 break
             case 'list_subscriptions':
                 ({ data: result, error } = await supabaseAdmin.rpc('list_subscriptions'))
