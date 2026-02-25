@@ -96,23 +96,6 @@ export const doctorService = {
     },
 
     /**
-     * Fetches top 10 common items for a category.
-     */
-    getDoctorTopItems: async (category: 'medication' | 'history' | 'instruction'): Promise<{ content: string; usage_count: number }[]> => {
-        const supabase = getSupabaseClient();
-        if (!supabase) return [];
-
-        try {
-            const { data, error } = await supabase.rpc('get_doctor_top_items', { p_category: category });
-            if (error) throw error;
-            return data || [];
-        } catch (error) {
-            console.error(`RPC Top Items Error (${category}):`, error);
-            return [];
-        }
-    },
-
-    /**
      * Fetches doctor earnings for a period (clinic-scoped).
      */
     getDoctorEarnings: async (period: 'day' | 'month' | 'year' | 'all', date?: string, clinicId?: string): Promise<{ period: string; total: number; start_date: string }> => {

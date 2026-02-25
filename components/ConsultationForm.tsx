@@ -130,37 +130,14 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
   const [topHistory, setTopHistory] = useState<string[]>([]);
   const [topInstructions, setTopInstructions] = useState<string[]>([]);
 
-  // Fetch Top Items + Custom Lists on mount (or use initData if available)
+  // Populate from consolidated init data (no individual fetches needed)
   useEffect(() => {
-    // If consolidated init data is available, use it directly
-    if (initData) {
-      setTopMedications(initData.top_medications?.map(i => i.content) || []);
-      setTopHistory(initData.top_history?.map(i => i.content) || []);
-      setTopInstructions(initData.top_instructions?.map(i => i.content) || []);
-      setCustomDrugs(initData.custom_drugs?.map(d => ({ id: d.id, name: d.content })) || []);
-      setCustomInstructions(initData.custom_instructions?.map(i => ({ id: i.id, content: i.content, category: i.subcategory || 'General' })) || []);
-      return;
-    }
-
-    // Fallback: fetch individually (only if initData not available)
-    const fetchTopItems = async () => {
-      const meds = await dbService.getDoctorTopItems('medication');
-      setTopMedications(meds.map(i => i.content));
-
-      const hist = await dbService.getDoctorTopItems('history');
-      setTopHistory(hist.map(i => i.content));
-
-      const inst = await dbService.getDoctorTopItems('instruction');
-      setTopInstructions(inst.map(i => i.content));
-
-      // Load custom drugs & instructions
-      const drugs = await dbService.getCustomItems('drug');
-      setCustomDrugs(drugs.map(d => ({ id: d.id, name: d.content })));
-
-      const customInst = await dbService.getCustomItems('instruction');
-      setCustomInstructions(customInst.map(i => ({ id: i.id, content: i.content, category: i.subcategory || 'General' })));
-    };
-    fetchTopItems();
+    if (!initData) return; // Wait for initData to arrive from App.tsx
+    setTopMedications(initData.top_medications?.map(i => i.content) || []);
+    setTopHistory(initData.top_history?.map(i => i.content) || []);
+    setTopInstructions(initData.top_instructions?.map(i => i.content) || []);
+    setCustomDrugs(initData.custom_drugs?.map(d => ({ id: d.id, name: d.content })) || []);
+    setCustomInstructions(initData.custom_instructions?.map(i => ({ id: i.id, content: i.content, category: i.subcategory || 'General' })) || []);
   }, [initData]);
 
   // --- Custom Drug Handlers ---

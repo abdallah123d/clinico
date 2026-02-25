@@ -167,7 +167,15 @@ const App: React.FC = () => {
 
   // Manual offline download — downloads patient profiles & records for today's appointments
   const handleDownloadOffline = useCallback(async () => {
-    await syncService.prefetchPatientData(appointments, user?.id);
+    const toast = (await import('react-hot-toast')).default;
+    try {
+      const patientCount = new Set(appointments.map(a => a.patientId).filter(Boolean)).size;
+      await syncService.prefetchPatientData(appointments, user?.id);
+      toast.success(`Downloaded ${patientCount} patient profiles for offline use`, { duration: 3000 });
+    } catch (e) {
+      toast.error('Failed to download patient data for offline use', { duration: 4000 });
+      throw e; // Re-throw so Header button shows error state
+    }
   }, [appointments, user?.id]);
 
   // Determine Navigation State for Floating Buttons

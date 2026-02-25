@@ -86,16 +86,12 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
     const [showChronicPresets, setShowChronicPresets] = useState(false);
     const [showAllergyPresets, setShowAllergyPresets] = useState(false);
 
-    // Load profile and encounters only when panel is expanded (lazy-load)
+    // Load profile and encounters when a patient is selected (appointment clicked)
     useEffect(() => {
-        if (!patientId || patientId === '' || !isExpanded) return;
-        if (!profile || profile.patient_id !== parseInt(patientId, 10)) {
-            loadProfile();
-        }
-        if (encounters.length === 0) {
-            loadEncounters();
-        }
-    }, [patientId, isExpanded]);
+        if (!patientId || patientId === '') return;
+        loadProfile();
+        loadEncounters();
+    }, [patientId]);
 
     const loadProfile = async () => {
         setLoading(true);
