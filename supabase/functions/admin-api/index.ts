@@ -50,6 +50,38 @@ Deno.serve(async (req) => {
             case 'toggle_feature':
                 ({ data: result, error } = await supabaseAdmin.rpc('toggle_feature', { p_doctor_id: params.doctorId, p_feature_key: params.featureKey, p_enabled: params.enabled }))
                 break
+            case 'update_tier_features':
+                ({ data: result, error } = await supabaseAdmin.from('subscription_tiers')
+                    .update({ features: params.features })
+                    .eq('id', params.tierId)
+                    .select().single())
+                break
+            case 'set_user_limit_override':
+                const { data: existingFlag } = await supabaseAdmin.from('feature_flags')
+                    .select('id')
+                    .eq('doctor_id', params.doctorId)
+                    .eq('feature_key', params.featureKey)
+                    .maybeSingle()
+
+                if (existingFlag) {
+                    ({ error } = await supabaseAdmin.from('feature_flags')
+                        .update({ override_value: params.overrideValue })
+                        .eq('id', existingFlag.id))
+                } else {
+                    ({ error } = await supabaseAdmin.from('feature_flags').insert({
+                        doctor_id: params.doctorId,
+                        feature_key: params.featureKey,
+                        override_value: params.overrideValue,
+                        is_enabled: true
+                    }))
+                }
+                if (!error) result = { success: true }
+                break
+            case 'get_user_overrides':
+                ({ data: result, error } = await supabaseAdmin.from('feature_flags')
+                    .select('feature_key, is_enabled, override_value')
+                    .eq('doctor_id', params.doctorId))
+                break
             case 'list_audit_logs':
                 ({ data: result, error } = await supabaseAdmin.rpc('list_audit_logs'))
                 break
@@ -147,8 +179,26 @@ Deno.serve(async (req) => {
                 ({ data: result, error } = await supabaseAdmin.rpc('admin_list_users'))
                 break
             case 'delete_user':
-                const { error: delError } = await supabaseAdmin.auth.admin.deleteUser(params.userId)
-                if (delError) throw delError
+                const userReason = params.reason || 'Deactivated via Admin Panel'
+                // Soft delete by deactivating in user_roles
+                const { error: roleDelErr } = await supabaseAdmin.from('user_roles')
+                    .update({ is_active: false, deleted_at: new Date().toISOString() })
+                    .eq('user_id', params.userId)
+                if (roleDelErr) throw roleDelErr
+
+                // Also ban the user so they can no longer generate auth tokens
+                await supabaseAdmin.auth.admin.updateUserById(params.userId, { ban_duration: '876000h' })
+
+                // Attempt to log if actorId is provided
+                if (params.actorId) {
+                    await supabaseAdmin.from('audit_log').insert({
+                        actor_id: params.actorId,
+                        action: 'deactivate_user',
+                        entity_type: 'user',
+                        entity_id: params.userId,
+                        details: { reason: userReason }
+                    })
+                }
                 result = { success: true }
                 break
             case 'assign_role':
@@ -202,7 +252,44 @@ Deno.serve(async (req) => {
                 ({ data: result, error } = await supabaseAdmin.from('clinics').update({ name: params.name }).eq('id', params.id).select())
                 break
             case 'delete_clinic':
-                ({ data: result, error } = await supabaseAdmin.from('clinics').delete().eq('id', params.id))
+                const clinicReason = params.reason || 'Deactivated via Admin Panel'
+                const { data: clinicData, error: cDelErr } = await supabaseAdmin.from('clinics')
+                    .update({ is_active: false, deleted_at: new Date().toISOString() })
+                    .eq('id', params.id)
+                    .select()
+                if (cDelErr) throw cDelErr
+
+                if (params.actorId) {
+                    await supabaseAdmin.from('audit_log').insert({
+                        actor_id: params.actorId,
+                        action: 'deactivate_clinic',
+                        entity_type: 'clinic',
+                        entity_id: params.id,
+                        details: { reason: clinicReason }
+                    })
+                }
+
+                result = clinicData
+                break
+            case 'deactivate_all_doctor_clinics':
+                const deactivateReason = params.reason || 'Deactivated all clinics via Admin Panel'
+                const { error: deactivateErr } = await supabaseAdmin.from('clinics')
+                    .update({ is_active: false, deleted_at: new Date().toISOString() })
+                    .eq('doctor_email', params.doctorEmail)
+
+                if (deactivateErr) throw deactivateErr
+
+                if (params.actorId) {
+                    await supabaseAdmin.from('audit_log').insert({
+                        actor_id: params.actorId,
+                        action: 'deactivate_all_clinics',
+                        entity_type: 'doctor_clinics',
+                        entity_id: params.doctorEmail,
+                        details: { reason: deactivateReason }
+                    })
+                }
+
+                result = { success: true }
                 break
 
             // --- Appointments ---

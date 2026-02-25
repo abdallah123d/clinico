@@ -65,9 +65,9 @@ export const appointmentService = {
                 };
             });
 
-            // Cache the appointments and kick off background prefetch
+            // Cache the appointments (lightweight, always do it)
             syncService.cacheDailyAppointments(mapped);
-            syncService.prefetchPatientData(mapped, userRole === 'doctor' ? doctorId : undefined);
+            // NOTE: Patient profile/records prefetch is now manual — triggered by "Download for Offline" button
 
             return mapped;
 

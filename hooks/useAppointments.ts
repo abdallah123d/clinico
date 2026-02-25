@@ -29,7 +29,11 @@ export const useAppointments = (
 
     useEffect(() => {
         if (user) {
-            fetchDailyAppointments();
+            // Debounce to prevent double-fire when user + activeClinicId change in rapid succession
+            const timer = setTimeout(() => {
+                fetchDailyAppointments();
+            }, 50);
+            return () => clearTimeout(timer);
         }
     }, [activeClinicId, selectedDate, user, fetchDailyAppointments]);
 

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { MiniAudioRecorder } from './MiniAudioRecorder';
 import { transcriptionService, dbService } from '../services/api';
+import { DoctorInitData } from '../services/doctorService';
 import { generateTempId } from '../utils/helpers';
 import { isDangerousVital } from './PatientProfilePanel';
 import { MEDICAL_BRANCHES, ALL_MEDICATIONS } from '../utils/constants';
@@ -45,6 +46,8 @@ interface ConsultationFormProps {
   setVitals?: (v: any) => void;
   onSaveVitals?: () => void;
   vitalsLoading?: boolean;
+  // Consolidated init data from App.tsx (avoids 5 separate fetches)
+  initData?: DoctorInitData | null;
 }
 
 
@@ -57,7 +60,8 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
   instructions, setInstructions,
   isDraftFilled, setIsDraftFilled,
   loading, onSave, onReset,
-  vitals, setVitals, onSaveVitals, vitalsLoading
+  vitals, setVitals, onSaveVitals, vitalsLoading,
+  initData
 }) => {
 
   const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
@@ -126,8 +130,19 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
   const [topHistory, setTopHistory] = useState<string[]>([]);
   const [topInstructions, setTopInstructions] = useState<string[]>([]);
 
-  // Fetch Top Items + Custom Lists on mount
+  // Fetch Top Items + Custom Lists on mount (or use initData if available)
   useEffect(() => {
+    // If consolidated init data is available, use it directly
+    if (initData) {
+      setTopMedications(initData.top_medications?.map(i => i.content) || []);
+      setTopHistory(initData.top_history?.map(i => i.content) || []);
+      setTopInstructions(initData.top_instructions?.map(i => i.content) || []);
+      setCustomDrugs(initData.custom_drugs?.map(d => ({ id: d.id, name: d.content })) || []);
+      setCustomInstructions(initData.custom_instructions?.map(i => ({ id: i.id, content: i.content, category: i.subcategory || 'General' })) || []);
+      return;
+    }
+
+    // Fallback: fetch individually (only if initData not available)
     const fetchTopItems = async () => {
       const meds = await dbService.getDoctorTopItems('medication');
       setTopMedications(meds.map(i => i.content));
@@ -146,7 +161,7 @@ export const ConsultationForm: React.FC<ConsultationFormProps> = ({
       setCustomInstructions(customInst.map(i => ({ id: i.id, content: i.content, category: i.subcategory || 'General' })));
     };
     fetchTopItems();
-  }, []);
+  }, [initData]);
 
   // --- Custom Drug Handlers ---
   const handleAddCustomDrug = async () => {

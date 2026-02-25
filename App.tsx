@@ -3,6 +3,9 @@ import { User, WebhookResponse, Appointment } from './types';
 import { dbService } from './services/api';
 import { getSupabaseClient } from './services/supabaseAuth';
 import { tierService, TierData, FeatureFlags } from './services/tierService';
+import { doctorService, DoctorInitData } from './services/doctorService';
+import { cacheService } from './services/cacheService';
+import { syncService } from './services/syncService';
 import { AppointmentSidebar } from './components/AppointmentSidebar';
 import { SettingsModal } from './components/SettingsModal';
 import { StatsDashboard } from './components/StatsDashboard';
@@ -42,6 +45,7 @@ const App: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
 
   const [doctorDisplayName, setDoctorDisplayName] = useState('');
+  const [doctorInitData, setDoctorInitData] = useState<DoctorInitData | null>(null);
 
   // Custom Hooks Extraction!
   const { isOnline, offlinePendingCount, syncOfflineData } = useAppSync();
@@ -135,10 +139,15 @@ const App: React.FC = () => {
       }
 
       if (user.role === 'doctor') {
-        dbService.getDoctorDisplayName().then(res => {
-          if (res.found && res.name) setDoctorDisplayName(res.name);
+        doctorService.getDoctorInitData().then(initData => {
+          if (!initData) return;
+          setDoctorInitData(initData);
+          if (initData.display_name?.found && initData.display_name?.name) {
+            setDoctorDisplayName(initData.display_name.name);
+          }
+          // Map tier data to TierData format
+          setTierData(initData.tier as TierData);
         });
-        tierService.getDoctorTier().then(td => setTierData(td));
       }
     }
   }, [user]);
@@ -153,7 +162,13 @@ const App: React.FC = () => {
     setUser(null);
     setAppointments([]);
     encounterForm.resetForm();
+    cacheService.clear();
   }, [encounterForm, setAppointments]);
+
+  // Manual offline download — downloads patient profiles & records for today's appointments
+  const handleDownloadOffline = useCallback(async () => {
+    await syncService.prefetchPatientData(appointments, user?.id);
+  }, [appointments, user?.id]);
 
   // Determine Navigation State for Floating Buttons
   const currentIndex = appointments.findIndex(a => a.id === selectedAppointmentId);
@@ -255,7 +270,7 @@ const App: React.FC = () => {
         </>
       )}
 
-      <SystemBanner />
+      <SystemBanner initialAnnouncements={doctorInitData?.announcements} />
 
       <Header
         user={user}
@@ -270,6 +285,7 @@ const App: React.FC = () => {
         offlinePendingCount={offlinePendingCount}
         isOnline={isOnline}
         onManualSync={syncOfflineData}
+        onDownloadOffline={handleDownloadOffline}
       />
 
       <DoctorClinicPanel user={user} activeClinicId={activeClinicId} onClinicChange={handleClinicChange} />
@@ -334,6 +350,7 @@ const App: React.FC = () => {
             setVitals={encounterForm.setVitals}
             vitalsLoading={encounterForm.vitalsLoading}
             onSaveVitals={encounterForm.handleSaveVitals}
+            initData={doctorInitData}
           />
         </div>
       </main>

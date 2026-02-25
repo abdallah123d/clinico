@@ -9,7 +9,11 @@ interface Announcement {
     created_at: string;
 }
 
-export const SystemBanner: React.FC = () => {
+interface SystemBannerProps {
+    initialAnnouncements?: Announcement[];
+}
+
+export const SystemBanner: React.FC<SystemBannerProps> = ({ initialAnnouncements }) => {
     const [announcements, setAnnouncements] = useState<Announcement[]>([]);
     const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
 
@@ -23,7 +27,12 @@ export const SystemBanner: React.FC = () => {
             }
         }
 
-        fetchActiveAnnouncements();
+        // If initial announcements provided by parent, use them and skip first fetch
+        if (initialAnnouncements && initialAnnouncements.length >= 0) {
+            setAnnouncements(initialAnnouncements);
+        } else {
+            fetchActiveAnnouncements();
+        }
         const timer = setInterval(fetchActiveAnnouncements, 5 * 60 * 1000); // Poll every 5 mins
         return () => clearInterval(timer);
     }, []);

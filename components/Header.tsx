@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { User, Clinic } from '../types';
-import { Stethoscope, Calendar, Settings, LogOut, TrendingUp, Building2, ChevronDown, RefreshCw } from 'lucide-react';
+import { Stethoscope, Calendar, Settings, LogOut, TrendingUp, Building2, ChevronDown, RefreshCw, CloudDownload, Check } from 'lucide-react';
 
 interface HeaderProps {
   user: User;
@@ -16,15 +16,33 @@ interface HeaderProps {
   isOnline?: boolean;
   offlinePendingCount?: number;
   onManualSync?: () => void;
+  onDownloadOffline?: () => Promise<void>;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   user, doctorName, currentDate, onLogout, onOpenSettings, onOpenStats,
   clinics, activeClinicId, onClinicChange,
-  isOnline = true, offlinePendingCount = 0, onManualSync
+  isOnline = true, offlinePendingCount = 0, onManualSync, onDownloadOffline
 }) => {
+  const [downloadingOffline, setDownloadingOffline] = useState(false);
+  const [downloadDone, setDownloadDone] = useState(false);
   const activeClinic = clinics?.find(c => c.id === activeClinicId);
   const isDoctor = user.role === 'doctor';
+
+  const handleDownloadOffline = async () => {
+    if (!onDownloadOffline || downloadingOffline) return;
+    setDownloadingOffline(true);
+    setDownloadDone(false);
+    try {
+      await onDownloadOffline();
+      setDownloadDone(true);
+      setTimeout(() => setDownloadDone(false), 3000);
+    } catch (e) {
+      console.error('Offline download failed:', e);
+    } finally {
+      setDownloadingOffline(false);
+    }
+  };
 
   const clinicSelector = clinics && clinics.length > 0 ? (
     <div className="flex items-center gap-2">
@@ -102,6 +120,22 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Right Side: Actions & Profile */}
         <div className="flex items-center gap-4">
           {/* ... existing right side code ... */}
+          {onDownloadOffline && isOnline && (
+            <button
+              onClick={handleDownloadOffline}
+              disabled={downloadingOffline}
+              className={`p-2 rounded-lg transition-colors ${downloadDone
+                  ? 'text-green-600 bg-green-50'
+                  : downloadingOffline
+                    ? 'text-slate-400 cursor-wait'
+                    : 'text-slate-500 hover:text-medical-600 hover:bg-medical-50'
+                }`}
+              title={downloadDone ? 'Downloaded!' : downloadingOffline ? 'Downloading...' : 'Download patient data for offline use'}
+            >
+              {downloadDone ? <Check size={20} /> : downloadingOffline ? <RefreshCw size={20} className="animate-spin" /> : <CloudDownload size={20} />}
+            </button>
+          )}
+
           {onOpenStats && (
             <button onClick={onOpenStats} className="p-2 text-slate-500 hover:text-medical-600 hover:bg-medical-50 rounded-lg transition-colors" title="Stats">
               <TrendingUp size={20} />

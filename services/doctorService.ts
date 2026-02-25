@@ -1,6 +1,47 @@
 import { getSupabaseClient } from './supabaseAuth';
+import { cacheService } from './cacheService';
+
+export interface DoctorInitData {
+    display_name: { found: boolean; name?: string; qualification?: string };
+    tier: {
+        tier_id: string; tier_name: string;
+        max_clinics: number; max_receptionists_per_clinic: number;
+        max_transcriptions_per_day: number; max_custom_items: number;
+        features: Record<string, any>;
+        is_trial: boolean; trial_ends_at: string | null; is_active: boolean;
+    };
+    top_medications: { content: string; usage_count: number }[];
+    top_history: { content: string; usage_count: number }[];
+    top_instructions: { content: string; usage_count: number }[];
+    custom_drugs: { id: string; content: string; subcategory?: string; usage_count: number }[];
+    custom_instructions: { id: string; content: string; subcategory?: string; usage_count: number }[];
+    announcements: { id: string; message: string; type: string; created_at: string }[];
+}
 
 export const doctorService = {
+    /**
+     * Consolidated init: fetches display name, tier, top items, custom items, and announcements in ONE RPC call.
+     */
+    getDoctorInitData: async (): Promise<DoctorInitData | null> => {
+        // Check cache first
+        const cached = cacheService.get<DoctorInitData>(cacheService.KEYS.DOCTOR_INIT);
+        if (cached) return cached;
+
+        const supabase = getSupabaseClient();
+        if (!supabase) return null;
+
+        try {
+            const { data, error } = await supabase.rpc('get_doctor_init_data');
+            if (error) throw error;
+            const parsed = typeof data === 'string' ? JSON.parse(data) : data;
+            cacheService.set(cacheService.KEYS.DOCTOR_INIT, parsed);
+            return parsed as DoctorInitData;
+        } catch (error) {
+            console.error('RPC get_doctor_init_data Error:', error);
+            return null;
+        }
+    },
+
     /**
      * Sets the doctor's display name and optional qualification.
      */
