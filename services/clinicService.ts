@@ -75,7 +75,11 @@ export const clinicService = {
                 p_clinic_id: clinicId
             });
             if (error) throw error;
-            return data || [];
+            // Handle if it returns { success: true, staff: [...] } or just [...]
+            if (data && typeof data === 'object' && !Array.isArray(data) && 'staff' in data) {
+                return data.staff || [];
+            }
+            return Array.isArray(data) ? data : [];
         } catch (error: any) {
             console.error("RPC Get Clinic Staff Error:", error);
             return [];
@@ -116,7 +120,11 @@ export const clinicService = {
         try {
             const { data, error } = await supabase.rpc('get_clinic_heads', { p_clinic_id: clinicId });
             if (error) throw error;
-            return data || [];
+            // Handle if it returns { success: true, heads: [...] } or just [...]
+            if (data && typeof data === 'object' && !Array.isArray(data) && 'heads' in data) {
+                return data.heads || [];
+            }
+            return Array.isArray(data) ? data : [];
         } catch (error: any) {
             console.error("RPC Get Clinic Heads Error:", error);
             return [];

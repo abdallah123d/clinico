@@ -228,7 +228,7 @@ export const ClinicManagementPanel: React.FC<ClinicManagementPanelProps> = ({
                                             <div className="flex items-center gap-2">
                                                 <UserIcon size={12} className="text-blue-500" />
                                                 <span className="text-slate-700">{staff.email}</span>
-                                                <span className="text-[10px] text-slate-400">({staff.role})</span>
+                                                <span className="text-[10px] text-slate-400">(receptionist)</span>
                                             </div>
                                             <button
                                                 onClick={() => handleRemoveStaff(clinic.id, staff.user_id, staff.email)}
