@@ -72,8 +72,7 @@ export interface ReceptionistActionPayload {
 }
 
 export interface PatientProfile {
-  id?: string;
-  patient_id: number;
+  patient_id: number | string;
   doctor_id?: string;
   clinic_id?: string;
   found?: boolean;

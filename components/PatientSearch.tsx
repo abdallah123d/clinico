@@ -14,6 +14,7 @@ interface PatientSearchProps {
 export const PatientSearch: React.FC<PatientSearchProps> = ({ user, onSelectRecord, clinicId }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [searchId, setSearchId] = useState('');
+  const [searchName, setSearchName] = useState('');
   const [searchDate, setSearchDate] = useState('');
   const [searchPhone, setSearchPhone] = useState('');
   const [searchResults, setSearchResults] = useState<PatientRecord[]>([]);
@@ -23,11 +24,12 @@ export const PatientSearch: React.FC<PatientSearchProps> = ({ user, onSelectReco
     e.preventDefault();
 
     const idTrimmed = searchId.trim();
+    const nameTrimmed = searchName.trim();
     const dateTrimmed = searchDate.trim();
     const phoneTrimmed = searchPhone.trim();
 
-    if (!idTrimmed && !dateTrimmed && !phoneTrimmed) {
-      toast.error("Please enter a Patient ID, Date, or Phone Number.");
+    if (!idTrimmed && !nameTrimmed && !dateTrimmed && !phoneTrimmed) {
+      toast.error("Please enter a Patient ID, Name, Date, or Phone Number.");
       return;
     }
 
@@ -45,7 +47,7 @@ export const PatientSearch: React.FC<PatientSearchProps> = ({ user, onSelectReco
       // Doctor: search by doctor_id. Receptionist: search by clinic_id only (doctorId = null).
       const targetDoctorId = user?.role === 'doctor' ? user.id : null;
 
-      const records = await dbService.getRecordsByPatientId(idTrimmed, targetDoctorId, dateTrimmed, phoneTrimmed, clinicId);
+      const records = await dbService.getRecordsByPatientId(idTrimmed, targetDoctorId, dateTrimmed, phoneTrimmed, clinicId, nameTrimmed);
       setSearchResults(records);
 
       // If searching by specific ID and found data, let the user know, but let them click to select.
@@ -98,6 +100,13 @@ export const PatientSearch: React.FC<PatientSearchProps> = ({ user, onSelectReco
             />
             <input
               type="text"
+              placeholder="Patient Name"
+              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 outline-none text-sm"
+              value={searchName}
+              onChange={(e) => setSearchName(e.target.value)}
+            />
+            <input
+              type="text"
               placeholder="Phone Number"
               className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-medical-500 outline-none text-sm"
               value={searchPhone}
@@ -129,9 +138,14 @@ export const PatientSearch: React.FC<PatientSearchProps> = ({ user, onSelectReco
                   className="p-4 bg-slate-50 rounded-lg border border-slate-200 text-sm hover:bg-medical-50 hover:border-medical-200 cursor-pointer transition-all group"
                 >
                   <div className="flex justify-between items-start mb-2">
-                    <span className="font-bold text-slate-700 group-hover:text-medical-700">
-                      {record.date ? formatEgyptDate(record.date) : 'No Date'}
-                    </span>
+                    <div className="flex flex-col">
+                      <span className="font-bold text-slate-800 text-base group-hover:text-medical-700">
+                        {record.patientName || 'Unknown Name'}
+                      </span>
+                      <span className="text-sm font-medium text-slate-500">
+                        {record.date ? formatEgyptDate(record.date) : 'No Date'}
+                      </span>
+                    </div>
                     <div className="flex items-center gap-2">
                       {record.phoneNumber && (
                         <button
@@ -159,7 +173,7 @@ export const PatientSearch: React.FC<PatientSearchProps> = ({ user, onSelectReco
               ))
             ) : (
               <div className="text-center py-8 text-slate-400 text-sm">
-                {searchId || searchDate ? (searching ? 'Searching...' : 'No records found.') : 'Enter ID or Date to view records.'}
+                {searchId || searchName || searchPhone || searchDate ? (searching ? 'Searching...' : 'No records found.') : 'Enter search criteria to view records.'}
               </div>
             )}
           </div>

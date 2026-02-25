@@ -52,7 +52,7 @@ export const patientService = {
      * Fetches patient history via Supabase RPC.
      * Supports search by Patient ID, Date, or Phone Number.
      */
-    getRecordsByPatientId: async (patientId: string | number, doctorId?: string | null, date?: string, phoneNumber?: string, clinicId?: string): Promise<PatientRecord[]> => {
+    getRecordsByPatientId: async (patientId: string | number, doctorId?: string | null, date?: string, phoneNumber?: string, clinicId?: string, patientName?: string): Promise<PatientRecord[]> => {
         // OFFLINE FALLBACK
         if (!navigator.onLine && patientId) {
             console.log(`[History] Offline: Loading history for patient ${patientId} from cache`);
@@ -70,7 +70,8 @@ export const patientService = {
             p_patient_id: null,
             p_date: null,
             p_phone_number: null,
-            p_clinic_id: clinicId || null
+            p_clinic_id: clinicId || null,
+            p_patient_name: null
         };
 
         if (patientId !== '' && patientId !== undefined && patientId !== null) {
@@ -88,7 +89,11 @@ export const patientService = {
             params.p_phone_number = phoneNumber.trim();
         }
 
-        if (!params.p_patient_id && !params.p_date && !params.p_phone_number) {
+        if (patientName && patientName.trim() !== '') {
+            params.p_patient_name = patientName.trim();
+        }
+
+        if (!params.p_patient_id && !params.p_date && !params.p_phone_number && !params.p_patient_name) {
             return [];
         }
 
