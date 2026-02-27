@@ -165,5 +165,26 @@ export const patientService = {
             console.error("RPC Upsert Patient Profile Error:", error);
             return { success: false, message: error.message };
         }
+    },
+
+    /**
+     * Transfer (copy) all patient data to another doctor by email.
+     * Copies encounters, profiles, appointments, and invoices.
+     */
+    transferPatientToDoctor: async (patientId: number | string, sourceDoctorId: string, targetDoctorEmail: string): Promise<{ success: boolean; message?: string; target_doctor_id?: string; records_transferred?: any }> => {
+        const supabase = getSupabaseClient();
+        if (!supabase) return { success: false, message: 'Supabase not initialized' };
+        try {
+            const { data, error } = await supabase.rpc('transfer_patient_to_doctor', {
+                p_patient_id: typeof patientId === 'string' ? parseInt(patientId, 10) : patientId,
+                p_source_doctor_id: sourceDoctorId,
+                p_target_doctor_email: targetDoctorEmail
+            });
+            if (error) throw error;
+            return data;
+        } catch (error: any) {
+            console.error("RPC Transfer Patient Error:", error);
+            return { success: false, message: error.message };
+        }
     }
 };

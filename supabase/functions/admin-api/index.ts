@@ -158,7 +158,8 @@ Deno.serve(async (req) => {
                 ({ data: result, error } = await supabaseAdmin.from('system_announcements').insert({
                     message: params.message,
                     type: params.type || 'info',
-                    is_active: params.is_active || false
+                    is_active: params.is_active || false,
+                    target_audience: params.target_audience || null
                 }).select())
                 break
             case 'update_announcement':
@@ -166,6 +167,7 @@ Deno.serve(async (req) => {
                     message: params.message,
                     type: params.type,
                     is_active: params.is_active,
+                    target_audience: params.target_audience !== undefined ? params.target_audience : undefined,
                     updated_at: new Date().toISOString()
                 }).eq('id', params.id).select().single())
                 break
@@ -303,6 +305,301 @@ Deno.serve(async (req) => {
             // --- Encounters ---
             case 'list_encounters':
                 ({ data: result, error } = await supabaseAdmin.rpc('admin_list_encounters'))
+                break
+
+            // --- Trial Management ---
+            case 'list_trial_users':
+                {
+                    const { data: trialData, error: trialErr } = await supabaseAdmin
+                        .from('doctor_subscriptions')
+                        .select('doctor_id, tier_id, is_trial_user, trial_created_at, is_active, started_at')
+                        .eq('is_trial_user', true)
+                        .order('trial_created_at', { ascending: false })
+
+                    if (trialErr) throw trialErr
+
+                    // Enrich with user info
+                    const enriched = []
+                    for (const sub of (trialData || [])) {
+                        const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(sub.doctor_id)
+                        const trialCreated = new Date(sub.trial_created_at)
+                        const expiryDate = new Date(trialCreated.getTime() + 30 * 24 * 60 * 60 * 1000)
+                        const daysLeft = Math.max(0, Math.ceil((expiryDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+                        enriched.push({
+                            doctor_id: sub.doctor_id,
+                            email: authUser?.user?.email || 'unknown',
+                            name: authUser?.user?.user_metadata?.name || authUser?.user?.email?.split('@')[0] || 'Unknown',
+                            tier_id: sub.tier_id,
+                            trial_created_at: sub.trial_created_at,
+                            expiry_date: expiryDate.toISOString(),
+                            days_left: daysLeft,
+                            is_active: sub.is_active,
+                            is_expired: daysLeft === 0
+                        })
+                    }
+                    result = enriched
+                }
+                break
+            case 'toggle_trial_status':
+                {
+                    const isPermanent = params.isPermanent === true
+                    const { error: toggleErr } = await supabaseAdmin.from('doctor_subscriptions')
+                        .update({
+                            is_trial_user: !isPermanent,
+                            updated_at: new Date().toISOString()
+                        })
+                        .eq('doctor_id', params.doctorId)
+                    if (toggleErr) throw toggleErr
+
+                    // Audit log
+                    await supabaseAdmin.from('audit_log').insert({
+                        actor_id: params.doctorId,
+                        action: isPermanent ? 'trial_to_permanent' : 'permanent_to_trial',
+                        entity_type: 'subscription',
+                        entity_id: params.doctorId,
+                        details: { changed_by: 'admin_panel' }
+                    })
+
+                    result = { success: true }
+                }
+                break
+            case 'bulk_toggle_trial_status':
+                {
+                    const bulkPermanent = params.isPermanent === true
+                    for (const dId of (params.doctorIds || [])) {
+                        await supabaseAdmin.from('doctor_subscriptions')
+                            .update({
+                                is_trial_user: !bulkPermanent,
+                                updated_at: new Date().toISOString()
+                            })
+                            .eq('doctor_id', dId)
+                    }
+                    result = { success: true, count: params.doctorIds?.length || 0 }
+                }
+                break
+
+            // --- Permanent Data Deletion ---
+            case 'preview_user_data':
+                {
+                    const uid = params.userId
+                    const counts: Record<string, number> = {}
+
+                    // Get user's clinic IDs first
+                    const { data: userClinics } = await supabaseAdmin.from('clinics').select('id').eq('doctor_id', uid)
+                    const clinicIds = (userClinics || []).map((c: any) => c.id)
+
+                    const tables = [
+                        { name: 'clinics', col: 'doctor_id' },
+                        { name: 'appointments', col: 'doctor_id' },
+                        { name: 'patient_encounters', col: 'doctor_id' },
+                        { name: 'patient_profiles', col: 'doctor_id' },
+                        { name: 'prescription_invoices', col: 'doctor_id' },
+                        { name: 'doctor_custom_items', col: 'doctor_id' },
+                        { name: 'doctor_display_names', col: 'doctor_id' },
+                        { name: 'doctor_subscriptions', col: 'doctor_id' },
+                        { name: 'feature_flags', col: 'doctor_id' },
+                        { name: 'user_roles', col: 'user_id' },
+                    ]
+                    for (const t of tables) {
+                        const { count } = await supabaseAdmin.from(t.name).select('*', { count: 'exact', head: true }).eq(t.col, uid)
+                        counts[t.name] = count || 0
+                    }
+                    // clinic_members and clinic_expenses via clinic IDs
+                    if (clinicIds.length > 0) {
+                        const { count: memCount } = await supabaseAdmin.from('clinic_members').select('*', { count: 'exact', head: true }).in('clinic_id', clinicIds)
+                        counts['clinic_members'] = memCount || 0
+                        const { count: expCount } = await supabaseAdmin.from('clinic_expenses').select('*', { count: 'exact', head: true }).in('clinic_id', clinicIds)
+                        counts['clinic_expenses'] = expCount || 0
+                    } else {
+                        counts['clinic_members'] = 0
+                        counts['clinic_expenses'] = 0
+                    }
+                    result = counts
+                }
+                break
+
+            case 'hard_delete_user_data':
+                {
+                    const uid = params.userId
+                    const reason = params.reason || 'Permanent deletion via Admin Panel'
+
+                    // Get user's clinic IDs
+                    const { data: dClinics } = await supabaseAdmin.from('clinics').select('id').eq('doctor_id', uid)
+                    const dClinicIds = (dClinics || []).map((c: any) => c.id)
+
+                    // Delete in FK-safe order
+                    if (dClinicIds.length > 0) {
+                        await supabaseAdmin.from('clinic_expenses').delete().in('clinic_id', dClinicIds)
+                        await supabaseAdmin.from('clinic_members').delete().in('clinic_id', dClinicIds)
+                    }
+                    // prescription_invoices references encounters, so delete first
+                    await supabaseAdmin.from('prescription_invoices').delete().eq('doctor_id', uid)
+                    await supabaseAdmin.from('patient_encounters').delete().eq('doctor_id', uid)
+                    await supabaseAdmin.from('appointments').delete().eq('doctor_id', uid)
+                    await supabaseAdmin.from('patient_profiles').delete().eq('doctor_id', uid)
+                    await supabaseAdmin.from('doctor_custom_items').delete().eq('doctor_id', uid)
+                    await supabaseAdmin.from('feature_flags').delete().eq('doctor_id', uid)
+                    await supabaseAdmin.from('doctor_display_names').delete().eq('doctor_id', uid)
+                    await supabaseAdmin.from('doctor_subscriptions').delete().eq('doctor_id', uid)
+                    if (dClinicIds.length > 0) {
+                        await supabaseAdmin.from('clinics').delete().eq('doctor_id', uid)
+                    }
+                    await supabaseAdmin.from('user_roles').delete().eq('user_id', uid)
+
+                    // Delete auth user
+                    const { error: authDelErr } = await supabaseAdmin.auth.admin.deleteUser(uid)
+                    if (authDelErr) throw authDelErr
+
+                    // Audit log
+                    await supabaseAdmin.from('audit_log').insert({
+                        actor_id: uid,
+                        action: 'hard_delete_user',
+                        entity_type: 'user',
+                        entity_id: uid,
+                        details: { reason }
+                    })
+
+                    result = { success: true }
+                }
+                break
+
+            // --- Patient Record Transfer ---
+            case 'list_patient_records_for_transfer':
+                {
+                    const doctorId = params.doctorId
+                    // Get all unique patients for this doctor from patient_encounters
+                    const { data: encounters } = await supabaseAdmin
+                        .from('patient_encounters')
+                        .select('patient_id, patient_name, phone_number')
+                        .eq('doctor_id', doctorId)
+
+                    // Deduplicate by patient_id
+                    const patientMap = new Map()
+                    for (const enc of (encounters || [])) {
+                        if (!patientMap.has(enc.patient_id)) {
+                            patientMap.set(enc.patient_id, {
+                                patient_id: enc.patient_id,
+                                patient_name: enc.patient_name || `Patient #${enc.patient_id}`,
+                                phone_number: enc.phone_number || ''
+                            })
+                        }
+                    }
+                    result = Array.from(patientMap.values())
+                }
+                break
+
+            case 'transfer_patient_records':
+                {
+                    const sourceDoctorId = params.sourceDoctorId
+                    const targetDoctorId = params.targetDoctorId
+                    const patientIds: number[] = params.patientIds || []
+
+                    // Get target doctor's first active clinic
+                    const { data: targetClinics } = await supabaseAdmin
+                        .from('clinics')
+                        .select('id')
+                        .eq('doctor_id', targetDoctorId)
+                        .eq('is_active', true)
+                        .limit(1)
+                    const targetClinicId = targetClinics?.[0]?.id || null
+
+                    let copiedCount = 0
+
+                    for (const pid of patientIds) {
+                        // Copy patient_encounters
+                        const { data: srcEncounters } = await supabaseAdmin
+                            .from('patient_encounters')
+                            .select('*')
+                            .eq('doctor_id', sourceDoctorId)
+                            .eq('patient_id', pid)
+
+                        for (const enc of (srcEncounters || [])) {
+                            const { id, created_at, updated_at, ...rest } = enc
+                            await supabaseAdmin.from('patient_encounters').insert({
+                                ...rest,
+                                doctor_id: targetDoctorId,
+                                clinic_id: targetClinicId || rest.clinic_id
+                            })
+                        }
+
+                        // Copy patient_profiles
+                        const { data: srcProfiles } = await supabaseAdmin
+                            .from('patient_profiles')
+                            .select('*')
+                            .eq('doctor_id', sourceDoctorId)
+                            .eq('patient_id', pid)
+
+                        for (const prof of (srcProfiles || [])) {
+                            const { created_at, updated_at, ...rest } = prof
+                            // Use upsert to avoid conflict on patient_id PK
+                            // Actually patient_id is the PK, so we need a new patient_id for the copy
+                            // Get max patient_id and increment
+                            const { data: maxIdData } = await supabaseAdmin
+                                .from('patient_profiles')
+                                .select('patient_id')
+                                .order('patient_id', { ascending: false })
+                                .limit(1)
+                            const newPatientId = (maxIdData?.[0]?.patient_id || 0) + 1
+                            await supabaseAdmin.from('patient_profiles').insert({
+                                ...rest,
+                                patient_id: newPatientId,
+                                doctor_id: targetDoctorId,
+                                clinic_id: targetClinicId || rest.clinic_id
+                            })
+                        }
+
+                        // Copy appointments
+                        const { data: srcAppts } = await supabaseAdmin
+                            .from('appointments')
+                            .select('*')
+                            .eq('doctor_id', sourceDoctorId)
+                            .eq('patient_id', pid)
+
+                        for (const appt of (srcAppts || [])) {
+                            const { id, created_at, ...rest } = appt
+                            await supabaseAdmin.from('appointments').insert({
+                                ...rest,
+                                doctor_id: targetDoctorId,
+                                clinic_id: targetClinicId || rest.clinic_id
+                            })
+                        }
+
+                        // Copy prescription_invoices
+                        const { data: srcInvoices } = await supabaseAdmin
+                            .from('prescription_invoices')
+                            .select('*')
+                            .eq('doctor_id', sourceDoctorId)
+                            .eq('patient_id', pid)
+
+                        for (const inv of (srcInvoices || [])) {
+                            const { id, created_at, encounter_id, ...rest } = inv
+                            await supabaseAdmin.from('prescription_invoices').insert({
+                                ...rest,
+                                doctor_id: targetDoctorId,
+                                clinic_id: targetClinicId || rest.clinic_id,
+                                encounter_id: null // can't map old encounter to new
+                            })
+                        }
+
+                        copiedCount++
+                    }
+
+                    // Audit log
+                    await supabaseAdmin.from('audit_log').insert({
+                        actor_id: sourceDoctorId,
+                        action: 'transfer_patient_records',
+                        entity_type: 'patient_records',
+                        entity_id: targetDoctorId,
+                        details: {
+                            source_doctor: sourceDoctorId,
+                            target_doctor: targetDoctorId,
+                            patient_ids: patientIds,
+                            patients_transferred: copiedCount
+                        }
+                    })
+
+                    result = { success: true, count: copiedCount }
+                }
                 break
 
             default:

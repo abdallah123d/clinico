@@ -5,7 +5,7 @@ import {
     Droplet, Ruler, Weight, Phone, MapPin, Briefcase,
     Baby, Shield, FileText, Plus, Cigarette, Wine,
     Stethoscope, Scissors, Building2, CreditCard, MessageCircle,
-    Activity, Thermometer, Clock, History
+    Activity, Thermometer, Clock, History, Send, CheckCircle, ArrowRightLeft
 } from 'lucide-react';
 import { dbService } from '../services/api';
 import { getSupabaseClient } from '../services/supabaseAuth';
@@ -85,6 +85,13 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
     const [newFoodAllergyInput, setNewFoodAllergyInput] = useState('');
     const [showChronicPresets, setShowChronicPresets] = useState(false);
     const [showAllergyPresets, setShowAllergyPresets] = useState(false);
+
+    // Referral state
+    const [referralEmail, setReferralEmail] = useState('');
+    const [referralStep, setReferralStep] = useState<'input' | 'confirm' | 'done'>('input');
+    const [referralLoading, setReferralLoading] = useState(false);
+    const [referralResult, setReferralResult] = useState<any>(null);
+    const [referralError, setReferralError] = useState('');
 
     // Load profile and encounters when a patient is selected (appointment clicked)
     useEffect(() => {
@@ -253,7 +260,48 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
         { id: 'family', label: 'Family & Social', icon: Baby },
         { id: 'insurance', label: 'Insurance', icon: CreditCard },
         { id: 'notes', label: 'Notes', icon: FileText },
+        ...(!isReadonly ? [{ id: 'referral', label: 'Referral', icon: ArrowRightLeft }] : []),
     ];
+
+    const handleReferralPreview = () => {
+        if (!referralEmail.trim() || !referralEmail.includes('@')) {
+            setReferralError('Please enter a valid email address');
+            return;
+        }
+        setReferralError('');
+        setReferralStep('confirm');
+    };
+
+    const handleReferralConfirm = async () => {
+        if (!doctorId) {
+            setReferralError('Doctor ID is missing');
+            return;
+        }
+        setReferralLoading(true);
+        setReferralError('');
+        try {
+            const result = await dbService.transferPatientToDoctor(patientId, doctorId, referralEmail.trim());
+            if (result.success) {
+                setReferralResult(result);
+                setReferralStep('done');
+            } else {
+                setReferralError(result.message || 'Transfer failed');
+                setReferralStep('input');
+            }
+        } catch (err: any) {
+            setReferralError(err.message || 'Transfer failed');
+            setReferralStep('input');
+        } finally {
+            setReferralLoading(false);
+        }
+    };
+
+    const resetReferral = () => {
+        setReferralEmail('');
+        setReferralStep('input');
+        setReferralResult(null);
+        setReferralError('');
+    };
 
 
     return (
@@ -745,6 +793,109 @@ export const PatientProfilePanel: React.FC<PatientProfilePanelProps> = ({
                         {/* ── Notes Tab ──────────────────────────────────────────────── */}
                         {activeTab === 'notes' && (
                             <TextAreaInput label="Doctor Notes (Persistent)" field="doctor_notes" placeholder="General notes about this patient..." rows={5} isReadonly={isReadonly} profile={profile} updateField={updateField} />
+                        )}
+
+                        {/* ── Referral Tab ──────────────────────────────────────── */}
+                        {activeTab === 'referral' && !isReadonly && (
+                            <div className="space-y-4">
+                                <div className="flex items-center gap-2 mb-2">
+                                    <ArrowRightLeft size={16} className="text-violet-500" />
+                                    <h4 className="text-sm font-bold text-slate-700">Transfer Patient Records</h4>
+                                </div>
+                                <p className="text-xs text-slate-500">
+                                    Copy all records (encounters, profile, appointments, prescriptions) to another doctor.
+                                    Your original records will be <strong>kept intact</strong>.
+                                </p>
+
+                                {referralStep === 'input' && (
+                                    <div className="space-y-3">
+                                        <div>
+                                            <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Target Doctor Email</label>
+                                            <input
+                                                type="email"
+                                                value={referralEmail}
+                                                onChange={(e) => setReferralEmail(e.target.value)}
+                                                placeholder="doctor@example.com"
+                                                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-violet-200 focus:border-violet-400 outline-none transition-all"
+                                            />
+                                        </div>
+                                        {referralError && (
+                                            <div className="flex items-center gap-2 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                                                <AlertTriangle size={12} /> {referralError}
+                                            </div>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={handleReferralPreview}
+                                            className="flex items-center gap-2 px-4 py-2 bg-violet-500 hover:bg-violet-600 text-white text-xs font-semibold rounded-lg transition-all shadow-sm"
+                                        >
+                                            <Send size={12} /> Preview Transfer
+                                        </button>
+                                    </div>
+                                )}
+
+                                {referralStep === 'confirm' && (
+                                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
+                                        <div className="flex items-center gap-2 text-sm font-bold text-amber-800">
+                                            <AlertTriangle size={16} className="text-amber-500" />
+                                            Confirm Transfer
+                                        </div>
+                                        <p className="text-xs text-amber-700">
+                                            You are about to <strong>copy all records</strong> for <strong>{profile?.full_name || patientName || `Patient #${patientId}`}</strong> to <strong>{referralEmail}</strong>.
+                                            This includes encounters, profiles, appointments, and prescription invoices.
+                                        </p>
+                                        <p className="text-xs text-amber-600 italic">
+                                            Records will be assigned to the target doctor's first active clinic.
+                                        </p>
+                                        <div className="flex items-center gap-3 pt-1">
+                                            <button
+                                                type="button"
+                                                onClick={handleReferralConfirm}
+                                                disabled={referralLoading}
+                                                className="flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold rounded-lg transition-all shadow-sm disabled:opacity-50"
+                                            >
+                                                {referralLoading ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle size={12} />}
+                                                {referralLoading ? 'Transferring...' : 'Confirm Transfer'}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setReferralStep('input')}
+                                                disabled={referralLoading}
+                                                className="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 transition-colors"
+                                            >
+                                                Cancel
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {referralStep === 'done' && referralResult && (
+                                    <div className="bg-green-50 border border-green-200 rounded-xl p-4 space-y-3">
+                                        <div className="flex items-center gap-2 text-sm font-bold text-green-800">
+                                            <CheckCircle size={16} className="text-green-500" />
+                                            Transfer Complete
+                                        </div>
+                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                            {[['Encounters', referralResult.records_transferred?.encounters],
+                                            ['Profiles', referralResult.records_transferred?.profiles],
+                                            ['Appointments', referralResult.records_transferred?.appointments],
+                                            ['Invoices', referralResult.records_transferred?.invoices]].map(([label, count]) => (
+                                                <div key={label as string} className="bg-white rounded-lg border border-green-100 p-2 text-center">
+                                                    <div className="text-[10px] text-green-500 font-bold uppercase">{label}</div>
+                                                    <div className="text-lg font-black text-green-700">{count || 0}</div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={resetReferral}
+                                            className="px-4 py-1.5 text-xs font-medium text-violet-600 hover:text-violet-800 border border-violet-200 rounded-lg hover:bg-violet-50 transition-all"
+                                        >
+                                            Transfer Another
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
                         )}
                     </div>
 

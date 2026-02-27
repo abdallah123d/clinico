@@ -328,6 +328,7 @@ const App: React.FC = () => {
               patientName={encounterForm.patientName}
               phoneNumber={encounterForm.phoneNumber}
               clinicId={activeClinicId}
+              doctorId={user?.id}
               onLoadVisit={(data) => {
                 encounterForm.setHistory(data.history);
                 encounterForm.setMedications(data.medications);
