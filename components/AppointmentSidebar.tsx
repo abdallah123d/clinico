@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Appointment, User as AppUser } from '../types';
-import { Calendar, CheckCircle, Clock, XCircle, User, Phone, ChevronRight, Loader2, Search, X, RefreshCw, MessageCircle } from 'lucide-react';
+import { Calendar, CheckCircle, Clock, XCircle, User, Phone, ChevronRight, Loader2, Search, X, RefreshCw, MessageCircle, ClipboardList } from 'lucide-react';
 import { generateWhatsAppMessage, DEFAULT_WHATSAPP_TEMPLATE } from '../utils/whatsapp';
 import { dbService } from '../services/api';
 import { getSupabaseClient } from '../services/supabaseAuth';
@@ -15,6 +15,7 @@ interface AppointmentSidebarProps {
   user?: AppUser;
   clinicId?: string;
   selectedDate?: Date;
+  onOpenManager?: () => void;
 }
 
 export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = React.memo(({
@@ -25,7 +26,8 @@ export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = React.memo(
   onRefresh,
   user,
   clinicId,
-  selectedDate
+  selectedDate,
+  onOpenManager
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -78,6 +80,16 @@ export const AppointmentSidebar: React.FC<AppointmentSidebarProps> = React.memo(
             Schedule
           </h2>
           <div className="flex items-center gap-2">
+            {onOpenManager && (
+              <button
+                onClick={onOpenManager}
+                className="px-2 py-1 text-xs font-semibold bg-violet-100 text-violet-700 hover:bg-violet-200 border border-violet-200 rounded-full transition-colors flex items-center gap-1"
+                title="Manage Appointments"
+              >
+                <ClipboardList size={12} />
+                Manage
+              </button>
+            )}
             <span className="text-xs bg-slate-200 px-2 py-1 rounded-full text-slate-600 font-medium">
               Total: {appointments.length}
             </span>

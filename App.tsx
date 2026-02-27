@@ -19,6 +19,7 @@ import { LoginScreen } from './components/LoginScreen';
 import { DoctorClinicPanel } from './components/DoctorClinicPanel';
 import { PatientProfilePanel } from './components/PatientProfilePanel';
 import { SystemBanner } from './components/SystemBanner';
+import { DoctorAppointmentManager } from './components/shared/DoctorAppointmentManager';
 import { Toaster } from 'react-hot-toast';
 
 import { useAppSync } from './hooks/useAppSync';
@@ -31,6 +32,7 @@ const App: React.FC = () => {
   // Settings State
   const [showSettings, setShowSettings] = useState(false);
   const [showStats, setShowStats] = useState(false);
+  const [showAppointmentManager, setShowAppointmentManager] = useState(false);
   const [activeClinicId, setActiveClinicId] = useState<string | undefined>(undefined);
 
   // Tier & Feature Flags
@@ -309,6 +311,7 @@ const App: React.FC = () => {
             user={user}
             clinicId={activeClinicId}
             selectedDate={selectedDate}
+            onOpenManager={() => setShowAppointmentManager(true)}
           />
 
           <PatientSearch
@@ -362,6 +365,15 @@ const App: React.FC = () => {
           />
         </div>
       </main>
+
+      {/* Doctor Appointment Manager (Micro Receptionist Panel) */}
+      <DoctorAppointmentManager
+        isOpen={showAppointmentManager}
+        onClose={() => setShowAppointmentManager(false)}
+        user={user}
+        clinicId={activeClinicId}
+        onAppointmentsChanged={() => fetchDailyAppointments(true)}
+      />
     </div>
   );
 };

@@ -48,39 +48,41 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
     moneyPaid: ''
   });
   const [phoneLookupMatch, setPhoneLookupMatch] = useState<string | null>(null); // shows "Returning patient" hint
+  const [phoneLookupLoading, setPhoneLookupLoading] = useState(false);
 
-  // Auto-lookup patient by phone when typing in Add modal
-  React.useEffect(() => {
+  // Manual phone lookup — triggered by button click, not on every keystroke
+  const handlePhoneLookup = async () => {
     const phone = newApt.phone.trim();
-    if (phone.length < 8 || !showAddModal) {
-      setPhoneLookupMatch(null);
+    if (phone.length < 8) {
+      toast.error('Please enter at least 8 digits to look up.');
       return;
     }
-    const timeout = setTimeout(async () => {
-      try {
-        const supabase = getSupabaseClient();
-        if (!supabase) return;
-        const doctorId = user.clinics?.find(c => c.id === clinicId)?.doctorId;
-        if (!doctorId) return;
-        const { data } = await supabase
-          .from('appointments')
-          .select('patient_id, patient_name')
-          .eq('phone_number', phone)
-          .eq('doctor_id', doctorId)
-          .limit(1)
-          .single();
-        if (data) {
-          setNewApt(prev => ({ ...prev, patientId: String(data.patient_id), name: prev.name || data.patient_name || '' }));
-          setPhoneLookupMatch(`Returning patient (ID: ${data.patient_id})`);
-        } else {
-          setPhoneLookupMatch(null);
-        }
-      } catch {
+    setPhoneLookupLoading(true);
+    try {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+      const doctorId = user.clinics?.find(c => c.id === clinicId)?.doctorId;
+      if (!doctorId) return;
+      const { data } = await supabase
+        .from('appointments')
+        .select('patient_id, patient_name')
+        .eq('phone_number', phone)
+        .eq('doctor_id', doctorId)
+        .limit(1)
+        .single();
+      if (data) {
+        setNewApt(prev => ({ ...prev, patientId: String(data.patient_id), name: prev.name || data.patient_name || '' }));
+        setPhoneLookupMatch(`Returning patient (ID: ${data.patient_id})`);
+      } else {
         setPhoneLookupMatch(null);
+        toast('New patient — no previous record found.', { icon: 'ℹ️' });
       }
-    }, 400);
-    return () => clearTimeout(timeout);
-  }, [newApt.phone, showAddModal, clinicId]);
+    } catch {
+      setPhoneLookupMatch(null);
+    } finally {
+      setPhoneLookupLoading(false);
+    }
+  };
 
   // Edit Form State
   const [editForm, setEditForm] = useState({
@@ -441,6 +443,8 @@ export const ReceptionistDashboard: React.FC<ReceptionistDashboardProps> = ({
         setNewApt={setNewApt}
         processingAction={processingAction}
         phoneLookupMatch={phoneLookupMatch}
+        phoneLookupLoading={phoneLookupLoading}
+        onPhoneLookup={handlePhoneLookup}
         onGenerateId={() => setNewApt({ ...newApt, patientId: generateTempId() })}
       />
 
